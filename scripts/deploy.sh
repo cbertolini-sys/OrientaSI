@@ -33,7 +33,10 @@ git fetch --quiet origin main
 commit="$(git rev-parse --short HEAD)"
 echo "Publicando $commit em $DEPLOY_HOST ..."
 
-FIM_REMOTO="== remoto concluído"
+# Sem espaços: o ssh junta os argumentos numa linha só e o shell remoto
+# separa de novo por espaço — "== remoto concluído" chegava como três
+# argumentos e o $3 lá dentro era só "==".
+FIM_REMOTO="==remoto-concluido=="
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
 
