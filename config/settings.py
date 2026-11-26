@@ -59,6 +59,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.contas.context_processors.seletor_usuario_local",
             ],
         },
     },
@@ -267,6 +268,9 @@ if AMBIENTE == "producao":
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
+    # Seletor de usuário do ambiente local (login SEM senha, ver o bloco de
+    # dev abaixo): fixo em False aqui, sem variável de ambiente que o ligue.
+    SELETOR_USUARIO_LOCAL = False
     # Produção SEMPRE grava mídia no S3, e quem decide isso é o `AMBIENTE`, não
     # a presença de `S3_ENDPOINT` (achado da revisão final). A variável de
     # endpoint existe por causa do MinIO; um deploy correto contra a AWS S3
@@ -284,6 +288,12 @@ else:
     DEBUG = True
     SECRET_KEY = os.environ.get("SECRET_KEY", "chave-de-desenvolvimento-nao-use-em-producao")
     ALLOWED_HOSTS = ["*"]
+    # Faixa "Ambiente local" no topo de todas as páginas, com um seletor que
+    # troca de usuário sem senha (pedido explícito do usuário, 2026-11-26:
+    # testar perfis diferentes sem logar e deslogar). Login sem senha: a
+    # view (`apps.contas.views.entrar_como`) ainda confere `AMBIENTE` além
+    # desta opção, e o bloco de produção acima a fixa em False.
+    SELETOR_USUARIO_LOCAL = True
     # Só em dev o fallback local existe, e só para quem roda sem o MinIO da
     # stack (o `.env.example` define `S3_ENDPOINT`, então o ambiente padrão do
     # projeto usa o MinIO). `S3_ENDPOINT_PUBLICO` (ver docstring de

@@ -1,0 +1,35 @@
+{% comment %}
+  Faixa "Ambiente local": troca de usuário SEM senha, só em desenvolvimento
+  (pedido explícito do usuário, 2026-11-26). Só é desenhada quando o context
+  processor `apps.contas.context_processors.seletor_usuario_local` entrega a
+  lista — em produção ele devolve vazio, e a view `entrar_como` responde 404.
+
+  Botão "Trocar" em vez de trocar ao mudar o <select>: mudar de contexto só
+  por escolher uma opção reprova o WCAG 3.2.2 (On Input). Texto branco sobre
+  `bg-warning` (#B8440B, 5.43:1), nunca sobre o laranja institucional.
+{% endcomment %}
+{% if seletor_usuario_local %}
+<aside aria-label="Seletor de usuário do ambiente local" class="bg-warning text-warning-content">
+  <form method="post" action="{% url 'contas:entrar_como' %}"
+        class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 text-sm">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <strong class="font-semibold">Ambiente local</strong>
+    <label for="seletor-usuario-local">Entrar como</label>
+    <select id="seletor-usuario-local" name="usuario"
+            class="select select-sm min-h-11 min-w-0 flex-1 text-base-content sm:w-96 sm:flex-none">
+      <option value=""{% if not user.is_authenticated %} selected{% endif %}>Visitante (sem login)</option>
+      {% for rotulo, usuarios in seletor_usuario_local %}{% if usuarios %}
+      <optgroup label="{{ rotulo }}">
+        {% for pessoa in usuarios %}
+        <option value="{{ pessoa.pk }}"{% if pessoa.pk == user.pk %} selected{% endif %}>{{ pessoa.nome_completo }} ({{ pessoa.email }})</option>
+        {% endfor %}
+      </optgroup>
+      {% endif %}{% endfor %}
+    </select>
+    <button type="submit" class="btn btn-sm min-h-11 border-0 bg-base-100 text-base-content hover:bg-base-200">
+      Trocar
+    </button>
+  </form>
+</aside>
+{% endif %}

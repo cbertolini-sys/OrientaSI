@@ -91,3 +91,15 @@ def test_check_deploy_nao_aponta_avisos(monkeypatch):
                 "manage.py check --deploy apontou problemas com o bloco de "
                 f"produção do config/settings.py:\n{erro}"
             )
+
+
+def test_producao_desliga_o_seletor_de_usuario_local():
+    """O seletor de usuário do ambiente local é login sem senha: em produção
+    ele nasce desligado, e nenhuma variável de ambiente o liga."""
+    assert carrega_settings(**AMBIENTE_PRODUCAO).SELETOR_USUARIO_LOCAL is False
+    producao_tentando_ligar = {**AMBIENTE_PRODUCAO, "SELETOR_USUARIO_LOCAL": "1"}
+    assert carrega_settings(**producao_tentando_ligar).SELETOR_USUARIO_LOCAL is False
+
+
+def test_dev_liga_o_seletor_de_usuario_local():
+    assert carrega_settings(AMBIENTE="dev").SELETOR_USUARIO_LOCAL is True

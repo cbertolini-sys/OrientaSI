@@ -103,6 +103,18 @@ def pytest_collection_modifyitems(session, config, items):
 
 
 @pytest.fixture(autouse=True)
+def seletor_usuario_local_desligado(settings):
+    """A faixa "Ambiente local" lista TODOS os usuários ativos em toda página
+    (`templates/contas/_seletor_usuario_local.html`). Ligada em todo teste,
+    ela contaminaria qualquer asserção do tipo "este nome NÃO aparece na
+    página" — foi o que reprovou `test_painel_nao_lista_aluno_que_concluiu_
+    tcc_ii` quando ela nasceu. Por isso fica desligada por padrão; a fixture
+    `rota` (as quatro suítes transversais de navegador) e
+    `apps/contas/tests/test_seletor_usuario_local.py` a religam."""
+    settings.SELETOR_USUARIO_LOCAL = False
+
+
+@pytest.fixture(autouse=True)
 def midia_temporaria(settings, tmp_path):
     """Nenhum teste escreve em media/ nem no bucket: cada teste recebe um diretório próprio."""
     settings.MEDIA_ROOT = tmp_path / "media"
@@ -1626,7 +1638,7 @@ def _id_da_rota(r):
 
 
 @pytest.fixture(params=ROTAS, ids=_id_da_rota)
-def rota(request, convite_das_rotas, page, live_server, autentica_no_navegador):
+def rota(request, convite_das_rotas, page, live_server, autentica_no_navegador, settings):
     """Devolve a rota já aberta no navegador, autenticada quando ela exige.
 
     A checagem de âncora roda uma única vez aqui, no viewport padrão — ela prova qual
@@ -1658,6 +1670,12 @@ def rota(request, convite_das_rotas, page, live_server, autentica_no_navegador):
     o `repr` de uma função.
     """
     r = request.param
+    # A faixa "Ambiente local" (dev) entra em toda página que o
+    # desenvolvedor vê; as suítes transversais precisam medi-la também
+    # (acessibilidade, toque, teclado, 360px). Ver
+    # `seletor_usuario_local_desligado`, acima, para por que ela fica
+    # desligada nos demais testes.
+    settings.SELETOR_USUARIO_LOCAL = True
     usuario = r.fabrica_usuario() if r.fabrica_usuario is not None else None
     if usuario is not None:
         autentica_no_navegador(usuario)

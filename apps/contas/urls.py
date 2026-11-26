@@ -11,4 +11,5 @@ urlpatterns = [
     path("painel/reenviar/", views.reenviar, name="reenviar"),
     path("painel/promover/", views.promover, name="promover"),
     path("painel/revogar/", views.revogar, name="revogar"),
+    path("local/entrar-como/", views.entrar_como, name="entrar_como"),
 ]

@@ -38,6 +38,15 @@ Todos os comandos devem rodar via container Docker:
   de dados; mover os arquivos subiria volumes vazios.
 * **Backup de produção:** `scripts/backup.sh` (no servidor; cron diário 3h30
   e a cada deploy, `~/backups/`, 14 dias).
+* **Trocar de usuário no ambiente local:** faixa "Ambiente local" no topo de
+  toda página, com um seletor que entra como qualquer usuário ativo SEM
+  senha (`apps.contas.views.entrar_como`, pedido explícito do usuário,
+  2026-11-26). Duas travas: `SELETOR_USUARIO_LOCAL` (True só no bloco de dev
+  do `config/settings.py`, fixo em False no de produção) e `AMBIENTE !=
+  "producao"` conferido na própria view/context processor
+  (`permissions.seletor_usuario_local_ativo`). A faixa aparece também
+  durante os testes (rodam com `AMBIENTE=dev`), então as suítes
+  transversais de acessibilidade a medem em toda rota.
 
 ---
 

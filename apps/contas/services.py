@@ -502,3 +502,20 @@ def revogar_coordenacao(usuario, por):
     usuario.is_staff = False
     usuario.save(update_fields=["is_coordenador", "is_staff"])
     return usuario
+
+
+def usuarios_para_seletor_local():
+    """Usuários ativos agrupados por perfil, para o seletor do ambiente local.
+
+    Devolve uma lista de pares (rótulo do grupo, usuários), na ordem em que
+    a faixa os mostra. Coordenador aparece só em "Coordenação", não também
+    em "Professores": cada pessoa uma vez, no perfil que mais muda as telas.
+    Inativos ficam de fora — a view recusa entrar como eles (404).
+    """
+    ativos = Usuario.objects.filter(is_active=True).order_by("nome_completo", "email")
+    return [
+        ("Coordenação", list(ativos.filter(is_coordenador=True))),
+        ("Professores", list(ativos.filter(papel=Usuario.PROFESSOR, is_coordenador=False))),
+        ("Alunos", list(ativos.filter(papel=Usuario.ALUNO))),
+        ("SUGRAD", list(ativos.filter(papel=Usuario.SUGRAD))),
+    ]

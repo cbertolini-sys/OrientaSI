@@ -1,9 +1,10 @@
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.contas import permissions, services
@@ -316,3 +317,31 @@ def revogar(request):
     else:
         messages.success(request, f"A coordenação de {alvo.nome_completo} foi revogada.")
     return redirect("contas:painel")
+
+
+@require_POST
+def entrar_como(request):
+    """Troca de usuário SEM senha — só no ambiente local (seletor da faixa
+    "Ambiente local", base.html). Fora dele responde 404, como se a rota
+    não existisse (`permissions.seletor_usuario_local_ativo`).
+
+    `usuario` vazio é "Visitante": encerra a sessão. Volta para `next` se
+    ele for um caminho deste site; qualquer outro destino vira a página
+    inicial (mesma checagem que o LoginView do Django faz no `next`).
+    """
+    if not permissions.seletor_usuario_local_ativo():
+        raise Http404
+    identificador = request.POST.get("usuario", "")
+    if identificador:
+        if not identificador.isdigit():
+            raise Http404
+        usuario = get_object_or_404(Usuario, pk=identificador, is_active=True)
+        login(request, usuario, backend="django.contrib.auth.backends.ModelBackend")
+    else:
+        logout(request)
+    destino = request.POST.get("next", "")
+    if not url_has_allowed_host_and_scheme(
+        destino, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        destino = "/"
+    return redirect(destino)

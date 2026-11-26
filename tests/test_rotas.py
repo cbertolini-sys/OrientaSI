@@ -27,6 +27,13 @@ def test_pagina_responde_200_e_tem_o_seletor_esperado(page, rota):
         f"{rota.caminho} deveria conter o seletor {rota.seletor!r}, que não foi encontrado — "
         "a rota pode estar servindo a página errada (por exemplo, uma 404)."
     )
+    # A fixture `rota` liga a faixa "Ambiente local" (dev) para que as suítes
+    # transversais a meçam em toda página; sem esta asserção, a faixa poderia
+    # sumir das medições (conftest a desliga por padrão) sem nenhum aviso.
+    assert page.query_selector("#seletor-usuario-local") is not None, (
+        f"{rota.caminho} deveria mostrar a faixa do ambiente local durante as suítes "
+        "transversais (fixture `rota`, conftest.py)."
+    )
 
 
 def test_rota_autenticada_e_medida_autenticada(page, live_server, db):
