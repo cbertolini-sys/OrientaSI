@@ -53,9 +53,7 @@ def area(db):
 
 @pytest.fixture
 def tema(professor, area):
-    tema = Tema.objects.create(
-        professor=professor, titulo="Tema", descricao="Descrição do tema."
-    )
+    tema = Tema.objects.create(professor=professor, titulo="Tema", descricao="Descrição do tema.")
     tema.areas.set([area])
     return tema
 

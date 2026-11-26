@@ -1040,9 +1040,7 @@ def test_deletar_tema_pela_tela_com_associacao_mostra_mensagem_de_erro(
     )
     client.force_login(professor.usuario)
 
-    resposta = client.post(
-        reverse("projetos:deletar_tema", args=[tema.pk]), follow=True
-    )
+    resposta = client.post(reverse("projetos:deletar_tema", args=[tema.pk]), follow=True)
 
     mensagens = [str(m) for m in resposta.context["messages"]]
     assert any("associado" in m for m in mensagens)

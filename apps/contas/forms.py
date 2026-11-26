@@ -367,11 +367,7 @@ class FormularioPerfilAluno(FormularioPerfil):
 
     def clean_matricula(self):
         matricula = self.cleaned_data["matricula"]
-        if (
-            PerfilAluno.objects.exclude(usuario=self.usuario)
-            .filter(matricula=matricula)
-            .exists()
-        ):
+        if PerfilAluno.objects.exclude(usuario=self.usuario).filter(matricula=matricula).exists():
             raise forms.ValidationError("Já existe um aluno cadastrado com esta matrícula.")
         return matricula
 
@@ -415,11 +411,7 @@ class FormularioPerfilProfessor(FormularioPerfil):
 
     def clean_siape(self):
         siape = self.cleaned_data["siape"]
-        if (
-            PerfilProfessor.objects.exclude(usuario=self.usuario)
-            .filter(siape=siape)
-            .exists()
-        ):
+        if PerfilProfessor.objects.exclude(usuario=self.usuario).filter(siape=siape).exists():
             raise forms.ValidationError("Já existe um professor cadastrado com este SIAPE.")
         return siape
 

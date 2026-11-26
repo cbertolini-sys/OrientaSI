@@ -62,7 +62,7 @@ def test_a_pagina_credita_a_equipe(client):
 
 @pytest.mark.django_db
 def test_as_voltas_do_fluxograma_apontam_para_passos_que_existem(client):
-    """"volta ao passo N" é um número escrito à mão sobre uma lista
+    """ "volta ao passo N" é um número escrito à mão sobre uma lista
     numerada pelo `<ol>` — acrescentar ou remover um passo no meio desloca
     todos os seguintes, e a volta passa a apontar para o passo errado, em
     silêncio. Mesmo teste (e mesmo raciocínio) do sistema irmão IntegraSI,
@@ -71,9 +71,9 @@ def test_as_voltas_do_fluxograma_apontam_para_passos_que_existem(client):
     for fluxo in re.findall(r'<ol class="fluxograma[^"]*">(.*?)</ol>', conteudo, re.S):
         passos = re.findall(r"<h4>(.*?)</h4>", fluxo, re.S)
         for numero in re.findall(r"volta ao passo (\d+)", fluxo):
-            assert 1 <= int(numero) <= len(passos), (
-                f"volta ao passo {numero}, mas o fluxo tem {len(passos)} passos"
-            )
+            assert (
+                1 <= int(numero) <= len(passos)
+            ), f"volta ao passo {numero}, mas o fluxo tem {len(passos)} passos"
 
 
 @pytest.mark.django_db

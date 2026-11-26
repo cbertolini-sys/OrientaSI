@@ -132,12 +132,8 @@ def test_aprovar_ata_sob_sobreposicao_real_nao_vaza_integrityerror(settings):
             time.sleep(1.0)
         return save_original(self, *args, **kwargs)
 
-    t1 = threading.Thread(
-        target=_aprova_em_thread, args=(ata.pk, sugrad.pk, resultados, "t1")
-    )
-    t2 = threading.Thread(
-        target=_aprova_em_thread, args=(ata.pk, sugrad.pk, resultados, "t2")
-    )
+    t1 = threading.Thread(target=_aprova_em_thread, args=(ata.pk, sugrad.pk, resultados, "t1"))
+    t2 = threading.Thread(target=_aprova_em_thread, args=(ata.pk, sugrad.pk, resultados, "t2"))
 
     with mock.patch.object(RevisaoSUGRAD, "save", save_com_atraso):
         t1.start()
@@ -150,9 +146,9 @@ def test_aprovar_ata_sob_sobreposicao_real_nao_vaza_integrityerror(settings):
     # escapar (IntegrityError não traduzido) — uma aprovou, a outra foi
     # educadamente recusada.
     for chave in ("t1", "t2"):
-        assert "EXCECAO CRUA" not in resultados[chave], (
-            f"{chave} vazou uma exceção crua em vez de ValidationError: {resultados}"
-        )
+        assert (
+            "EXCECAO CRUA" not in resultados[chave]
+        ), f"{chave} vazou uma exceção crua em vez de ValidationError: {resultados}"
     assert "aprovada" in resultados.values(), resultados
 
     # A recusa precisa ser ESPECIFICAMENTE "esta ata já foi revisada" —
@@ -167,9 +163,7 @@ def test_aprovar_ata_sob_sobreposicao_real_nao_vaza_integrityerror(settings):
     # Prova por mutação: remover `select_for_update` de `aprovar_ata`
     # (mantendo a leitura solta `revisao = ata.revisao`) faz este teste
     # reprovar — a recusa passa a ser "já tem um TCC II ativo", não esta.
-    assert any(
-        v == "recusada: Esta ata já foi revisada." for v in resultados.values()
-    ), resultados
+    assert any(v == "recusada: Esta ata já foi revisada." for v in resultados.values()), resultados
 
     # E só um TCC II foi criado, não dois.
     ata.projeto.refresh_from_db()

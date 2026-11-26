@@ -140,9 +140,7 @@ def perfil(request):
         # `int` aqui é o que permite ao template comparar com `subarea.pk`
         # direto, sem depender de tipo.
         valor_areas = formulario["areas"].value() or []
-        contexto["areas_selecionadas"] = {
-            int(v.pk if hasattr(v, "pk") else v) for v in valor_areas
-        }
+        contexto["areas_selecionadas"] = {int(v.pk if hasattr(v, "pk") else v) for v in valor_areas}
         contexto["areas_agrupadas"] = services.areas_agrupadas_por_area()
 
     return render(request, "contas/perfil.html", contexto)
