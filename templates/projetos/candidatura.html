@@ -86,7 +86,36 @@
         não responder em 7 dias, a candidatura passa para a próxima automaticamente.
       </p>
 
-      <form method="post" class="mt-4 space-y-4" novalidate>
+      {% comment %}
+        Alpine.js: escolher um tema numa opção desabilita, nas outras duas,
+        todos os temas do MESMO professor (inclusive o próprio tema) — a regra
+        é "cada professor uma vez só" (relato do usuário, 2026-11-26: dava
+        para escolher o mesmo tema nas três opções). Lê o `data-professor`
+        que `_SelectDeTemaComProfessor` põe em cada <option>. A opção já
+        selecionada num campo nunca é desabilitada nele mesmo (`!op.selected`),
+        para um formulário devolvido com erro continuar mostrando o que o
+        aluno escolheu. Sem JavaScript, `FormularioCandidatura.clean` recusa
+        no envio.
+      {% endcomment %}
+      <form method="post" class="mt-4 space-y-4" novalidate
+            x-data="{
+              atualizar() {
+                const campos = [...this.$el.querySelectorAll('select[name^=opcao_]')];
+                for (const campo of campos) {
+                  const usados = campos
+                    .filter((outro) => outro !== campo)
+                    .map((outro) => outro.selectedOptions[0]?.dataset.professor)
+                    .filter(Boolean);
+                  for (const op of campo.options) {
+                    op.disabled = Boolean(op.dataset.professor)
+                      && usados.includes(op.dataset.professor)
+                      && !op.selected;
+                  }
+                }
+              }
+            }"
+            x-init="atualizar()"
+            @change="atualizar()">
         {% csrf_token %}
 
         {% if formulario.errors %}

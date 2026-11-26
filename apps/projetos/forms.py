@@ -97,6 +97,24 @@ class _CampoTema(forms.ModelChoiceField):
         return f"{tema.titulo} ({tema.professor.usuario.nome_completo})"
 
 
+class _SelectDeTemaComProfessor(forms.Select):
+    """`<select>` de `Tema` que marca cada `<option>` com `data-professor`.
+
+    A tela de candidatura (`templates/projetos/candidatura.html`) lê esse
+    atributo com Alpine.js para desabilitar, nas outras opções, os temas do
+    professor já escolhido (relato do usuário, 2026-11-26: dava para escolher
+    o mesmo tema nas três opções). Por professor, não só pelo tema idêntico:
+    a regra é "cada professor uma vez só" (ver `FormularioCandidatura.clean`).
+    """
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        opcao = super().create_option(name, value, label, selected, index, subindex, attrs)
+        tema = getattr(value, "instance", None)
+        if tema is not None:
+            opcao["attrs"]["data-professor"] = tema.professor_id
+        return opcao
+
+
 class FormularioCandidatura(MisturaAcessibilidadeFormulario, forms.Form):
     """Formulário de montagem da candidatura do aluno (T11, spec §6:
     "/candidatura/" — "montar, acompanhar e cancelar"): até três `Tema`s
@@ -132,10 +150,10 @@ class FormularioCandidatura(MisturaAcessibilidadeFormulario, forms.Form):
     POST — `services.registrar_candidatura` já recusa professor repetido
     com sua própria `ValidationError`, que continua sendo quem decide de
     fato (este formulário não a substitui, só evita o round-trip ao servidor
-    para o caso mais comum). TEMA REPETIDO não tem checagem própria: como
-    `Tema.professor` é uma FK fixa, dois campos apontando para o MESMO Tema
-    já apontam para o MESMO professor — a checagem de professor repetido,
-    abaixo, cobre os dois casos por construção, sem duplicar a regra.
+    para o caso mais comum). TEMA REPETIDO ganhou checagem própria (relato
+    do usuário, 2026-11-26) só pela MENSAGEM: a regra continua sendo a de
+    professor repetido (o mesmo Tema tem o mesmo professor), mas "cada
+    professor só pode aparecer uma vez" confundia quem repetiu o tema.
     """
 
     opcao_1 = _CampoTema(
@@ -143,7 +161,7 @@ class FormularioCandidatura(MisturaAcessibilidadeFormulario, forms.Form):
         queryset=Tema.objects.filter(ativo=True)
         .select_related("professor__usuario")
         .order_by("titulo", "pk"),
-        widget=forms.Select(attrs={"class": "select w-full"}),
+        widget=_SelectDeTemaComProfessor(attrs={"class": "select w-full"}),
     )
     opcao_2 = _CampoTema(
         label="2ª opção",
@@ -151,7 +169,7 @@ class FormularioCandidatura(MisturaAcessibilidadeFormulario, forms.Form):
         .select_related("professor__usuario")
         .order_by("titulo", "pk"),
         required=False,
-        widget=forms.Select(attrs={"class": "select w-full"}),
+        widget=_SelectDeTemaComProfessor(attrs={"class": "select w-full"}),
     )
     opcao_3 = _CampoTema(
         label="3ª opção",
@@ -159,7 +177,7 @@ class FormularioCandidatura(MisturaAcessibilidadeFormulario, forms.Form):
         .select_related("professor__usuario")
         .order_by("titulo", "pk"),
         required=False,
-        widget=forms.Select(attrs={"class": "select w-full"}),
+        widget=_SelectDeTemaComProfessor(attrs={"class": "select w-full"}),
     )
 
     def clean(self):
@@ -172,6 +190,17 @@ class FormularioCandidatura(MisturaAcessibilidadeFormulario, forms.Form):
             for nome in ("opcao_1", "opcao_2", "opcao_3")
             if cleaned.get(nome) is not None
         ]
+        # Tema repetido ANTES de professor repetido: os dois casos caem na
+        # mesma regra (o mesmo tema tem o mesmo professor), mas a mensagem de
+        # professor confundia quem só repetiu o tema (relato do usuário,
+        # 2026-11-26). Com JavaScript, a tela já desabilita esses temas; esta
+        # checagem cobre o envio sem JavaScript.
+        temas_ids = [tema.pk for tema in temas_escolhidos]
+        if len(temas_ids) != len(set(temas_ids)):
+            raise ValidationError(
+                "Você escolheu o mesmo tema em mais de uma opção. Cada opção precisa ser "
+                "um tema diferente."
+            )
         professores_escolhidos = [tema.professor_id for tema in temas_escolhidos]
         if len(professores_escolhidos) != len(set(professores_escolhidos)):
             raise ValidationError(

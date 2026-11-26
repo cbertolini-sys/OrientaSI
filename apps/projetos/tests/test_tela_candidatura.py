@@ -667,3 +667,71 @@ def test_cancelar_candidatura_ja_encerrada_mostra_erro_sem_500(client, candidatu
     assert resposta.status_code == 302
     candidatura_em_curso.refresh_from_db()
     assert candidatura_em_curso.status == Candidatura.CANCELADA
+
+
+# --- Mesmo tema em mais de uma opção (relato do usuário, 2026-11-26) ---------
+#
+# O servidor já recusava (tema repetido = professor repetido), mas com uma
+# mensagem que falava de professor, e a tela deixava escolher o mesmo tema nas
+# três opções. Agora: mensagem própria no servidor, e na tela os temas do
+# professor já escolhido ficam desabilitados nas outras opções (Alpine.js,
+# lendo o `data-professor` de cada <option>).
+
+
+def _segundo_tema(area, professor):
+    tema = Tema.objects.create(
+        professor=professor, titulo="Outro Tema Tela", descricao="Outro tema do mesmo professor."
+    )
+    tema.areas.set([area])
+    return tema
+
+
+@pytest.mark.django_db
+def test_candidatura_com_mesmo_tema_repetido_mostra_mensagem_de_tema(client, aluno, tres_temas):
+    client.force_login(aluno.usuario)
+
+    resposta = client.post(
+        reverse("projetos:candidatura"),
+        {"opcao_1": tres_temas[0].pk, "opcao_2": tres_temas[0].pk},
+    )
+
+    html = resposta.content.decode()
+    assert resposta.status_code == 200
+    assert "Você escolheu o mesmo tema em mais de uma opção." in html
+    assert "professor só pode aparecer uma vez" not in html
+    assert not Candidatura.objects.filter(aluno=aluno).exists()
+
+
+@pytest.mark.django_db
+def test_cada_opcao_de_tema_informa_o_professor(client, aluno, tres_temas):
+    client.force_login(aluno.usuario)
+    html = client.get(reverse("projetos:candidatura")).content.decode()
+    for tema in tres_temas:
+        assert f'value="{tema.pk}" data-professor="{tema.professor_id}"' in html
+
+
+@pytest.mark.django_db(transaction=True)
+def test_tela_desabilita_temas_do_professor_ja_escolhido(
+    page, live_server, autentica_no_navegador, area, tres_temas, aluno
+):
+    outro_tema_do_professor_1 = _segundo_tema(area, tres_temas[0].professor)
+    autentica_no_navegador(aluno.usuario)
+    page.goto(f"{live_server.url}{reverse('projetos:candidatura')}")
+
+    def desabilitada(campo, tema):
+        return page.eval_on_selector(
+            f'select[name="{campo}"] option[value="{tema.pk}"]', "o => o.disabled"
+        )
+
+    page.select_option('select[name="opcao_1"]', str(tres_temas[0].pk))
+    for campo in ("opcao_2", "opcao_3"):
+        assert desabilitada(campo, tres_temas[0]), f"{campo}: o mesmo tema deveria estar bloqueado"
+        assert desabilitada(
+            campo, outro_tema_do_professor_1
+        ), f"{campo}: outro tema do mesmo professor deveria estar desabilitado"
+        assert not desabilitada(campo, tres_temas[1]), f"{campo}: tema de outro professor livre"
+
+    # Trocar a escolha libera os temas do professor anterior.
+    page.select_option('select[name="opcao_1"]', str(tres_temas[1].pk))
+    assert not desabilitada("opcao_2", tres_temas[0])
+    assert desabilitada("opcao_2", tres_temas[1])
