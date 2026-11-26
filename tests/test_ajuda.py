@@ -21,6 +21,7 @@ CHAVES = {
     "linha_tcc_ii",
     "meus_temas",
     "temas_cadastrados",
+    "temas_historico",
     "novo_tema",
     "editar_tema",
     "orientacoes",

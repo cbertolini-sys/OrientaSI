@@ -1,0 +1,22 @@
+{% comment %}
+  Quem está associado a um tema (pedido do usuário, 2026-11-26: "Já tem aluno
+  associado" não dizia quem). `tema.orientandos`/`tema.candidaturas` vêm
+  montados de `services.temas_do_professor_com_associados`: pares (nome,
+  detalhe). Usado na lista principal e no histórico de Meus temas.
+{% endcomment %}
+{% if tema.orientandos or tema.candidaturas %}
+  <dl class="mt-2 space-y-1 text-sm">
+    {% if tema.orientandos %}
+      <div>
+        <dt class="inline font-semibold">Orientandos:</dt>
+        <dd class="inline">{% for nome, detalhe in tema.orientandos %}{{ nome }} ({{ detalhe }}){% if not forloop.last %}; {% endif %}{% endfor %}</dd>
+      </div>
+    {% endif %}
+    {% if tema.candidaturas %}
+      <div>
+        <dt class="inline font-semibold">Candidaturas:</dt>
+        <dd class="inline">{% for nome, situacao in tema.candidaturas %}{{ nome }} ({{ situacao }}){% if not forloop.last %}; {% endif %}{% endfor %}</dd>
+      </div>
+    {% endif %}
+  </dl>
+{% endif %}

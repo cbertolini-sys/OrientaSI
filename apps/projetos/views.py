@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.db.models import Count, Prefetch
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -97,22 +97,14 @@ def meus_temas(request):
     else:
         formulario = FormularioTema(professor=professor)
 
-    # `num_opcoes`/`num_projetos`: contagem de quem já cita este tema
-    # (`OpcaoCandidatura`/`Projeto`), pra template decidir se mostra o botão
-    # "Excluir" — pedido explícito do usuário ("um botão para deletar
-    # temas, só habilitado se o tema não está associado a nenhuma
-    # pessoa"). `distinct=True` nos DOIS `Count`: contar duas relações
-    # reversas diferentes na MESMA query faz um "fan-out" (join cruzado
-    # entre elas), inflando as contagens sem `distinct` — armadilha
-    # conhecida do Django com `annotate` múltiplo.
-    temas = professor.temas.prefetch_related("areas").annotate(
-        num_opcoes=Count("opcoes", distinct=True),
-        num_projetos=Count("projetos", distinct=True),
-    )
+    # Lista principal e histórico, cada tema com seus orientandos e
+    # candidaturas (e `num_opcoes`/`num_projetos`, que decidem o Excluir):
+    # tudo montado no serviço (pedido do usuário, 2026-11-26).
+    temas, temas_historico = services.temas_do_professor_com_associados(professor)
     return render(
         request,
         "projetos/meus_temas.html",
-        {"formulario": formulario, "temas": temas},
+        {"formulario": formulario, "temas": temas, "temas_historico": temas_historico},
     )
 
 

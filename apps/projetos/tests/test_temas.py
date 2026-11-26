@@ -1078,7 +1078,7 @@ def test_tela_esconde_confirmacao_de_excluir_quando_tema_tem_candidatura(
     html = client.get(reverse("projetos:meus_temas")).content.decode()
 
     assert f'action="{reverse("projetos:deletar_tema", args=[tema.pk])}"' not in html
-    assert "Já tem aluno associado" in html
+    assert "Tem alunos associados, veja acima" in html
 
 
 @pytest.mark.django_db
@@ -1094,3 +1094,133 @@ def test_tela_mostra_confirmacao_de_excluir_quando_tema_sem_associacao(client, p
 
     assert f'action="{reverse("projetos:deletar_tema", args=[tema.pk])}"' in html
     assert "Já tem aluno associado" not in html
+
+
+# --- Alunos associados a cada tema e histórico (pedido do usuário, 2026-11-26)
+#
+# "Já tem aluno associado" não dizia QUEM. Agora cada tema mostra seus
+# orientandos (etapa e status) e as candidaturas que o citam (situação); tema
+# desativado que já teve aluno vai para "Histórico de temas", só com Reativar.
+
+
+def _aluno_associado(indice, nome):
+    from apps.contas.validators import _digito
+
+    base = f"{970000000 + indice:09d}"
+    d1 = _digito(base, 10)
+    usuario = Usuario.objects.create_user(
+        email=f"associado{indice}@ufsm.br",
+        password="x",
+        nome_completo=nome,
+        papel=Usuario.ALUNO,
+        cpf=base + str(d1) + str(_digito(base + str(d1), 11)),
+    )
+    return PerfilAluno.objects.create(usuario=usuario, matricula=f"2026ASC{indice:04d}")
+
+
+def _opcao(perfil, professor, tema, situacao):
+    ano, periodo = semestre_vigente()
+    candidatura = Candidatura.objects.create(aluno=perfil, ano=ano, periodo=periodo)
+    return OpcaoCandidatura.objects.create(
+        candidatura=candidatura, ordem=1, professor=professor, tema=tema, situacao=situacao
+    )
+
+
+@pytest.mark.django_db
+def test_tema_lista_orientandos_com_etapa_e_status(professor, area):
+    professor.areas.add(area)
+    tema = _cria_tema(professor, area, "Tema com orientando")
+    perfil = _aluno_associado(1, "Fulano Orientando")
+    ano, periodo = semestre_vigente()
+    Projeto.objects.create(
+        aluno=perfil.usuario,
+        orientador=professor.usuario,
+        tema=tema,
+        etapa=Projeto.TCC_I,
+        ano=ano,
+        periodo=periodo,
+    )
+
+    atuais, historico = services.temas_do_professor_com_associados(professor)
+
+    assert [t.pk for t in atuais] == [tema.pk] and historico == []
+    assert atuais[0].orientandos == [("Fulano Orientando", "TCC I, Em andamento")]
+
+
+@pytest.mark.django_db
+def test_tema_lista_candidaturas_com_a_situacao_e_omite_a_aceita(professor, area):
+    professor.areas.add(area)
+    tema = _cria_tema(professor, area, "Tema disputado")
+    situacoes = [
+        (OpcaoCandidatura.ENVIADA, "aguardando sua resposta"),
+        (OpcaoCandidatura.AGUARDANDO, "na fila, ainda não chegou a você"),
+        (OpcaoCandidatura.RECUSADA, "recusada"),
+        (OpcaoCandidatura.EXPIRADA, "expirou sem resposta"),
+        (OpcaoCandidatura.CANCELADA, "cancelada"),
+        (OpcaoCandidatura.ACEITA, None),
+    ]
+    for indice, (situacao, _) in enumerate(situacoes, start=10):
+        _opcao(_aluno_associado(indice, f"Aluno {situacao}"), professor, tema, situacao)
+
+    atuais, _ = services.temas_do_professor_com_associados(professor)
+
+    esperado = [(f"Aluno {s}", texto) for s, texto in situacoes if texto is not None]
+    assert sorted(atuais[0].candidaturas) == sorted(esperado)
+
+
+@pytest.mark.django_db
+def test_tema_desativado_com_aluno_vai_para_o_historico(professor, area):
+    professor.areas.add(area)
+    ativo_com_aluno = _cria_tema(professor, area, "Ativo com aluno")
+    inativo_com_aluno = _cria_tema(professor, area, "Inativo com aluno", ativo=False)
+    inativo_sem_aluno = _cria_tema(professor, area, "Inativo sem aluno", ativo=False)
+    _opcao(_aluno_associado(30, "A"), professor, ativo_com_aluno, OpcaoCandidatura.RECUSADA)
+    _opcao(_aluno_associado(31, "B"), professor, inativo_com_aluno, OpcaoCandidatura.ACEITA)
+
+    atuais, historico = services.temas_do_professor_com_associados(professor)
+
+    assert {t.pk for t in atuais} == {ativo_com_aluno.pk, inativo_sem_aluno.pk}
+    assert [t.pk for t in historico] == [inativo_com_aluno.pk]
+
+
+@pytest.mark.django_db
+def test_tela_mostra_quem_esta_associado(client, professor, area):
+    professor.areas.add(area)
+    tema = _cria_tema(professor, area, "Tema visível")
+    _opcao(_aluno_associado(40, "Beltrano Candidato"), professor, tema, OpcaoCandidatura.ENVIADA)
+    client.force_login(professor.usuario)
+
+    html = client.get(reverse("projetos:meus_temas")).content.decode()
+
+    assert "Beltrano Candidato" in html
+    assert "aguardando sua resposta" in html
+    assert "Tem alunos associados, veja acima" in html
+    assert "Já tem aluno associado" not in html
+
+
+@pytest.mark.django_db
+def test_historico_so_permite_reativar(client, professor, area):
+    professor.areas.add(area)
+    tema = _cria_tema(professor, area, "Tema antigo", ativo=False)
+    _opcao(_aluno_associado(50, "Ciclano Antigo"), professor, tema, OpcaoCandidatura.RECUSADA)
+    client.force_login(professor.usuario)
+
+    html = client.get(reverse("projetos:meus_temas")).content.decode()
+    historico = html.split('id="titulo-historico"', 1)[1]
+
+    assert "Tema antigo" in historico and "Ciclano Antigo" in historico
+    assert reverse("projetos:reativar_tema", args=[tema.pk]) in historico
+    assert reverse("projetos:editar_tema", args=[tema.pk]) not in html
+    assert reverse("projetos:deletar_tema", args=[tema.pk]) not in html
+
+
+@pytest.mark.django_db
+def test_professor_nao_ve_alunos_dos_temas_de_outro(client, professor, outro_professor, area):
+    outro_professor.areas.add(area)
+    tema_alheio = _cria_tema(outro_professor, area, "Tema alheio")
+    _opcao(_aluno_associado(60, "Aluno Alheio"), outro_professor, tema_alheio, "ENVIADA")
+    client.force_login(professor.usuario)
+
+    html = client.get(reverse("projetos:meus_temas")).content.decode()
+
+    assert "Aluno Alheio" not in html

@@ -368,6 +368,77 @@ def deletar_tema(tema, por):
     tema.delete()
 
 
+# Como cada situação de uma candidatura aparece em Meus temas, do ponto de
+# vista do professor dono do tema. `ACEITA` fica de fora de propósito: o aluno
+# aceito já aparece como orientando (o `Projeto` nasce no aceite). `CANCELADA`
+# é só "cancelada": acontece tanto quando o aluno cancela quanto quando outro
+# professor aceita antes (as opções restantes são canceladas em `aceitar_opcao`).
+DESCRICAO_SITUACAO_PARA_O_PROFESSOR = {
+    OpcaoCandidatura.ENVIADA: "aguardando sua resposta",
+    OpcaoCandidatura.AGUARDANDO: "na fila, ainda não chegou a você",
+    OpcaoCandidatura.RECUSADA: "recusada",
+    OpcaoCandidatura.EXPIRADA: "expirou sem resposta",
+    OpcaoCandidatura.CANCELADA: "cancelada",
+}
+
+
+def temas_do_professor_com_associados(professor):
+    """Temas de `professor` para Meus temas, cada um com quem está associado a
+    ele, separados em (lista principal, histórico).
+
+    Pedido do usuário (2026-11-26): "Já tem aluno associado" não dizia quem.
+    Cada tema ganha `orientandos` — pares (nome, "TCC I, Em andamento") dos
+    projetos com este tema — e `candidaturas` — pares (nome, situação) das
+    opções que o citam, menos as aceitas (ver
+    `DESCRICAO_SITUACAO_PARA_O_PROFESSOR`). `num_opcoes`/`num_projetos`
+    continuam decidindo o botão Excluir (`deletar_tema`).
+
+    Histórico = tema DESATIVADO que já teve aluno (orientação ou
+    candidatura): na tela, sem Editar nem Excluir, só Reativar. Tema ativo
+    continua na lista principal mesmo com aluno — o mesmo tema pode ser
+    orientado para mais de um aluno (decisão registrada do usuário,
+    `test_mesmo_tema_aceita_mais_de_um_aluno`), e desativar é como o
+    professor para de receber candidatos.
+    """
+    temas = professor.temas.prefetch_related(
+        "areas",
+        Prefetch(
+            "projetos",
+            queryset=Projeto.objects.select_related("aluno").order_by("ano", "periodo", "pk"),
+            to_attr="projetos_do_tema",
+        ),
+        Prefetch(
+            "opcoes",
+            queryset=OpcaoCandidatura.objects.exclude(situacao=OpcaoCandidatura.ACEITA)
+            .select_related("candidatura__aluno__usuario")
+            .order_by("pk"),
+            to_attr="opcoes_do_tema",
+        ),
+    ).annotate(
+        num_opcoes=Count("opcoes", distinct=True),
+        num_projetos=Count("projetos", distinct=True),
+    )  # ordem padrão do Tema (mais recente primeiro), a mesma de antes
+    atuais, historico = [], []
+    for tema in temas:
+        tema.orientandos = [
+            (
+                projeto.aluno.nome_completo,
+                f"{projeto.get_etapa_display()}, {projeto.get_status_display()}",
+            )
+            for projeto in tema.projetos_do_tema
+        ]
+        tema.candidaturas = [
+            (
+                opcao.candidatura.aluno.usuario.nome_completo,
+                DESCRICAO_SITUACAO_PARA_O_PROFESSOR.get(opcao.situacao, opcao.situacao.lower()),
+            )
+            for opcao in tema.opcoes_do_tema
+        ]
+        tem_associados = tema.num_opcoes > 0 or tema.num_projetos > 0
+        (historico if not tema.ativo and tem_associados else atuais).append(tema)
+    return atuais, historico
+
+
 @transaction.atomic
 def editar_tema(tema, areas, titulo, descricao, por):
     """Edita título, descrição e área(s) de um `tema` já cadastrado (spec §2

@@ -123,8 +123,15 @@ AJUDA = {
     "temas_cadastrados": {
         "titulo": "Temas cadastrados",
         "itens": [
-            "Desativar tira do mural sem apagar. Reativar devolve.",
+            "Desativar tira do mural. Se já teve aluno, vai para o histórico.",
             "Só dá para excluir tema nunca usado em candidatura ou projeto.",
+        ],
+    },
+    "temas_historico": {
+        "titulo": "Histórico de temas",
+        "itens": [
+            "Temas desativados que já tiveram aluno, só para consulta.",
+            "Reativar devolve o tema ao mural.",
         ],
     },
     "novo_tema": {
