@@ -1,4 +1,4 @@
-{% load static %}<!doctype html>
+{% load static estaticos %}<!doctype html>
 <html lang="pt-br" data-theme="orientasi">
 <head>
   <meta charset="utf-8">
@@ -24,7 +24,7 @@
   {% endcomment %}
   <link rel="icon" type="image/png" href="{% static 'img/orientasi-marca-cabecalho.png' %}?v=2">
   <link rel="apple-touch-icon" href="{% static 'img/orientasi-marca-cabecalho.png' %}?v=2">
-  <link rel="stylesheet" href="{% static 'css/orientasi.css' %}">
+  <link rel="stylesheet" href="{% estatico_versionado 'css/orientasi.css' %}">
   <script src="{% static 'js/htmx.min.js' %}" defer></script>
   {% comment %}
     O plugin focus registra-se no Alpine e precisa ser avaliado antes do núcleo.

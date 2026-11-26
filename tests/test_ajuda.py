@@ -208,3 +208,38 @@ def test_balao_abre_esc_fecha_e_devolve_o_foco(page, live_server, autentica_no_n
     assert balao.is_visible()
     page.locator("h1").click()  # clique fora do balão
     assert not balao.is_visible()
+
+
+# --- CSS sempre atualizado em desenvolvimento ---------------------------------
+#
+# Relato do usuário (2026-11-26): o "?" "não ficou laranja e aparece embaixo do
+# título". O CSS compilado estava certo; o navegador reaproveitava o
+# orientasi.css antigo, porque o servidor de desenvolvimento não manda
+# Cache-Control. A URL passa a levar a data de modificação do arquivo.
+
+
+def _renderiza_estatico(caminho):
+    return Template("{% load estaticos %}{% estatico_versionado '" + caminho + "' %}").render(
+        Context({})
+    )
+
+
+def test_css_leva_a_versao_do_arquivo_em_desenvolvimento(settings):
+    import os
+
+    from django.contrib.staticfiles import finders
+
+    settings.DEBUG = True
+    arquivo = finders.find("css/entrada.css")
+    url = _renderiza_estatico("css/entrada.css")
+    assert url == f"/static/css/entrada.css?v={int(os.path.getmtime(arquivo))}"
+
+
+def test_css_sem_versao_fora_de_desenvolvimento(settings):
+    settings.DEBUG = False
+    assert _renderiza_estatico("css/entrada.css") == "/static/css/entrada.css"
+
+
+def test_base_usa_o_css_versionado():
+    base = (TEMPLATES / "base.html").read_text()
+    assert "{% estatico_versionado 'css/orientasi.css' %}" in base
