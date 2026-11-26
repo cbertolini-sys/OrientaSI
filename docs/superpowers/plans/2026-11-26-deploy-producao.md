@@ -612,6 +612,8 @@ Expected: `S3_ENDPOINT=https://orientasi.ufsm.br:9000` e `git status` vazio. Os 
 Run: `scripts/deploy.sh`
 Expected: as etapas `== git pull` … `== limpeza` sem erro, `backup concluído`, migrações `bancas.0005` e `projetos.0008` aplicadas, `Deploy de <commit> concluído`.
 
+**Ocorrido na execução (2026-11-26):** a primeira rodada imprimiu `Deploy de d47f68e concluído`, mas parou logo depois do backup — o `docker compose exec` do `pg_dump` herdou o stdin do `ssh` e consumiu o resto do script remoto, e o bash terminou com código 0. Nada além do `git pull` aconteceu (containers antigos seguiram no ar). Correção no commit seguinte: script remoto dentro de `{ ... }`, linha final `== remoto concluído` conferida pelo lado local, `pg_dump` lendo de `/dev/null`. O código do `deploy.sh` mostrado na Task 4 acima é a versão anterior à correção; a versão válida é a de `scripts/deploy.sh`. Testado com `ssh`/`docker`/`git` falsos e um `backup.sh` que engole o stdin de propósito: com a correção o deploy chega ao fim; sem o bloco `{ }` ele aborta com `o script remoto terminou antes do fim`.
+
 **Se falhar depois do `migrate`:** não tentar de novo às cegas — ler o log, e se o banco precisar voltar, restaurar `~/deploy-antigo/banco-antes-do-deploy.dump`. **Se o Caddy não subir:** `docker compose -f docker-compose.prod.yml logs caddy` no servidor; o `Caddyfile` antigo está em `~/deploy-antigo/` para voltar.
 
 ---

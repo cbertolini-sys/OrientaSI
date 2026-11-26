@@ -33,8 +33,19 @@ git fetch --quiet origin main
 commit="$(git rev-parse --short HEAD)"
 echo "Publicando $commit em $DEPLOY_HOST ..."
 
+FIM_REMOTO="== remoto concluído"
+log="$(mktemp)"
+trap 'rm -f "$log"' EXIT
+
+# O script remoto vai pelo stdin do ssh, e TUDO fica dentro de { ... }: o
+# bash lê o bloco inteiro antes de executar, então nenhum comando lá dentro
+# (docker compose exec/run herdam o stdin) consegue engolir o resto do
+# script. Sem o bloco, o pg_dump do backup.sh comeu as linhas seguintes e
+# o bash terminou com código 0 sem rodar build/migrate/up. A linha
+# $FIM_REMOTO, conferida depois, pega qualquer término silencioso parecido.
 ssh -i "$DEPLOY_CHAVE" -o IdentitiesOnly=yes -o BatchMode=yes "$DEPLOY_HOST" \
-    bash -s -- "$DEPLOY_DIR" "$commit" <<'REMOTO'
+    bash -s -- "$DEPLOY_DIR" "$commit" "$FIM_REMOTO" <<'REMOTO' | tee "$log"
+{
 set -euo pipefail
 cd "$HOME/$1"
 compose() { docker compose -f docker-compose.prod.yml "$@"; }
@@ -76,7 +87,11 @@ echo "== limpeza"
 docker image prune -f > /dev/null
 docker builder prune -f > /dev/null
 df -h / | tail -1
+echo "$3"
+}
 REMOTO
+
+grep -qxF "$FIM_REMOTO" "$log" || falhar "o script remoto terminou antes do fim (veja a saída acima)."
 
 echo "== verificação externa"
 curl -fsS --max-time 20 -o /dev/null "$DEPLOY_URL/saude/" || falhar "$DEPLOY_URL/saude/ não respondeu."

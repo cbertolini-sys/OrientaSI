@@ -45,8 +45,12 @@ mkdir "$destino" "$destino/arquivos"
 echo "[$(agora)] backup em $destino"
 
 # Banco: formato custom (-Fc), validado com pg_restore --list.
+# `< /dev/null`: o `exec` repassa a entrada padrão ao container, e quem
+# chama este script pode ter outra coisa nela — o deploy.sh manda o script
+# remoto pelo stdin do ssh, e o pg_dump já engoliu o resto dele uma vez
+# (o deploy terminou em silêncio, com código 0, logo depois do backup).
 docker compose -f "$ARQUIVO_COMPOSE" exec -T db \
-    pg_dump -U orientasi -Fc orientasi > "$destino/banco.dump"
+    pg_dump -U orientasi -Fc orientasi < /dev/null > "$destino/banco.dump"
 test -s "$destino/banco.dump"
 docker compose -f "$ARQUIVO_COMPOSE" exec -T db \
     pg_restore --list < "$destino/banco.dump" > /dev/null
