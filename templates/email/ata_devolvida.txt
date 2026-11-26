@@ -7,4 +7,4 @@ com o seguinte comentário:
 
 Entre no sistema para reenviar depois de resolver: {{ link }}
 
-OrientaSI — Sistema de Gestão de TCC
+OrientaSI, Sistema de Gestão de TCC

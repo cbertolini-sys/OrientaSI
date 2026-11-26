@@ -46,7 +46,7 @@ def enviar_manifestacao(self, opcao_id):
     )
     try:
         send_mail(
-            subject="OrientaSI — nova manifestação de interesse em orientação",
+            subject="OrientaSI: nova manifestação de interesse em orientação",
             message=corpo,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[opcao.professor.usuario.email],
@@ -72,7 +72,7 @@ def enviar_recusa(self, opcao_id):
     )
     try:
         send_mail(
-            subject="OrientaSI — sua manifestação de interesse foi recusada",
+            subject="OrientaSI: sua manifestação de interesse foi recusada",
             message=corpo,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[opcao.candidatura.aluno.usuario.email],
@@ -254,7 +254,7 @@ def enviar_esgotamento(self, candidatura_id):
     try:
         corpo_aluno = render_to_string("email/candidatura_esgotada_aluno.txt", contexto)
         send_mail(
-            subject="OrientaSI — sua candidatura de orientação esgotou as opções",
+            subject="OrientaSI: sua candidatura de orientação esgotou as opções",
             message=corpo_aluno,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[candidatura.aluno.usuario.email],
@@ -276,7 +276,7 @@ def enviar_esgotamento(self, candidatura_id):
     try:
         corpo_coordenacao = render_to_string("email/candidatura_esgotada_coordenacao.txt", contexto)
         send_mail(
-            subject="OrientaSI — candidatura sem orientador precisa de alocação manual",
+            subject="OrientaSI: candidatura sem orientador precisa de alocação manual",
             message=corpo_coordenacao,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=destinatarios_coordenacao,
@@ -298,7 +298,7 @@ def enviar_tcc_ii_criado(self, projeto_id):
     )
     try:
         send_mail(
-            subject="OrientaSI — seu TCC II foi criado",
+            subject="OrientaSI: seu TCC II foi criado",
             message=corpo,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[projeto.aluno.email],
@@ -325,7 +325,35 @@ def enviar_tcc_i_criado(self, projeto_id):
     )
     try:
         send_mail(
-            subject="OrientaSI — seu TCC I foi criado",
+            subject="OrientaSI: seu TCC I foi criado",
+            message=corpo,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[projeto.aluno.email],
+        )
+    except Exception as erro:  # noqa: BLE001 — repetimos qualquer falha de entrega
+        raise self.retry(exc=erro, countdown=60 * 2**self.request.retries) from erro
+
+
+@shared_task(bind=True, max_retries=3)
+def enviar_pedido_de_ajuste(self, projeto_id):
+    """Avisa o aluno de que o orientador revisou o trabalho e pediu um
+    ajuste antes de agendar a banca (pedido explícito do usuário,
+    2026-09-23) — disparada por `services.revisar_submissao` quando
+    `aprovado=False`."""
+    from apps.projetos.models import Projeto
+
+    projeto = Projeto.objects.select_related("aluno", "submissao").get(pk=projeto_id)
+    corpo = render_to_string(
+        "email/pedido_de_ajuste.txt",
+        {
+            "aluno": projeto.aluno,
+            "comentario": projeto.submissao.comentario_revisao,
+            "link": _link_login(),
+        },
+    )
+    try:
+        send_mail(
+            subject="OrientaSI: seu orientador pediu um ajuste no trabalho",
             message=corpo,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[projeto.aluno.email],

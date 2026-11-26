@@ -1,14 +1,19 @@
-"""Testes de `/orientacoes/` mostrando as ações de cada estado do Bloco D
-(spec §7): agendar (EM_ANDAMENTO com submissão), editar/cancelar/registrar
-resultado (AGUARDANDO_DEFESA), reabrir/cancelar (REPROVADO)."""
+"""Testes de `/orientacoes/`: o link para `projetos:linha_do_tempo` em
+qualquer estado, e as views `reabrir_projeto`/`cancelar_projeto` (Bloco D)
+acionadas diretamente por POST.
+
+Todos os botões de ação (agendar/editar/cancelar/registrar resultado,
+reabrir/cancelar) migraram pra dentro da linha do tempo (pedido do
+usuário, 2026-09-23, "visualização + ações") — `/orientacoes/` agora só
+lista e linka pra lá; a cobertura de CADA estado mostrando o botão certo
+está em `test_linha_do_tempo.py`, não mais aqui."""
 
 import pytest
-from django.utils import timezone
 
 from apps.comum.semestre import semestre_vigente
 from apps.contas.models import PerfilAluno, PerfilProfessor, Usuario
 from apps.contas.validators import _digito
-from apps.projetos.models import Projeto, Submissao
+from apps.projetos.models import Projeto
 
 
 def _cpf(indice):
@@ -41,9 +46,12 @@ def _aluno(indice, nome):
 
 
 @pytest.mark.django_db
-def test_orientacoes_mostra_agendar_banca_para_em_andamento_com_submissao(client):
-    orientador = _professor(1, "Orientador Agendar Link")
-    aluno = _aluno(2, "Aluno Agendar Link")
+def test_orientacoes_linka_para_a_linha_do_tempo(client):
+    """O link é incondicional (aparece pra qualquer status do projeto) —
+    um só teste basta; a cobertura de CADA estado mostrando o botão certo
+    é responsabilidade de `test_linha_do_tempo.py`, não desta tela mais."""
+    orientador = _professor(1, "Orientador Link")
+    aluno = _aluno(2, "Aluno Link")
     ano, periodo = semestre_vigente()
     projeto = Projeto.objects.create(
         aluno=aluno,
@@ -52,92 +60,10 @@ def test_orientacoes_mostra_agendar_banca_para_em_andamento_com_submissao(client
         status=Projeto.EM_ANDAMENTO,
         ano=ano,
         periodo=periodo,
-    )
-    Submissao.objects.create(
-        projeto=projeto, pdf="submissoes/v1.pdf", editavel="submissoes/v1.docx"
     )
     client.force_login(orientador.usuario)
     resposta = client.get("/orientacoes/")
-    assert f"/bancas/agendar/{projeto.pk}/" in resposta.content.decode()
-
-
-@pytest.mark.django_db
-def test_orientacoes_mostra_acoes_de_aguardando_defesa(client):
-    orientador = _professor(3, "Orientador Aguardando Link")
-    aluno = _aluno(4, "Aluno Aguardando Link")
-    ano, periodo = semestre_vigente()
-    projeto = Projeto.objects.create(
-        aluno=aluno,
-        orientador=orientador.usuario,
-        etapa=Projeto.TCC_I,
-        status=Projeto.EM_ANDAMENTO,
-        ano=ano,
-        periodo=periodo,
-    )
-    Submissao.objects.create(
-        projeto=projeto, pdf="submissoes/v1.pdf", editavel="submissoes/v1.docx"
-    )
-    membro1 = _professor(5, "Membro Aguardando Um")
-    membro2 = _professor(6, "Membro Aguardando Dois")
-    from apps.bancas import services as banca_services
-
-    banca = banca_services.agendar_banca(
-        projeto,
-        data_hora=timezone.now(),
-        local="Sala 7",
-        membros=[{"professor": membro1}, {"professor": membro2}],
-        por=orientador.usuario,
-    )
-    client.force_login(orientador.usuario)
-    conteudo = client.get("/orientacoes/").content.decode()
-    assert f"/bancas/{banca.pk}/editar/" in conteudo
-    assert f"/bancas/{banca.pk}/cancelar/" in conteudo
-    assert f"/bancas/{banca.pk}/resultado/" in conteudo
-
-
-@pytest.mark.django_db
-def test_orientacoes_mostra_reabrir_e_cancelar_para_reprovado(client):
-    """Um `Projeto` `REPROVADO` de verdade sempre tem uma `Banca` `REALIZADA`
-    por trás (`registrar_resultado` é o único jeito de chegar a REPROVADO) —
-    o teste passa pelo fluxo real, não só seta `status=REPROVADO` direto,
-    porque `orientacoes.html` usa `projeto.banca_ativa` para decidir esse
-    ramo, e sem uma `Banca` de verdade `banca_ativa` fica `None`."""
-    orientador = _professor(7, "Orientador Reprovado Link")
-    aluno = _aluno(8, "Aluno Reprovado Link")
-    ano, periodo = semestre_vigente()
-    projeto = Projeto.objects.create(
-        aluno=aluno,
-        orientador=orientador.usuario,
-        etapa=Projeto.TCC_I,
-        status=Projeto.EM_ANDAMENTO,
-        ano=ano,
-        periodo=periodo,
-    )
-    Submissao.objects.create(
-        projeto=projeto, pdf="submissoes/v1.pdf", editavel="submissoes/v1.docx"
-    )
-    membro1 = _professor(14, "Membro Reprovado Um")
-    membro2 = _professor(15, "Membro Reprovado Dois")
-    from apps.bancas import services as banca_services
-
-    banca = banca_services.agendar_banca(
-        projeto,
-        data_hora=timezone.now(),
-        local="Sala 8",
-        membros=[{"professor": membro1}, {"professor": membro2}],
-        por=orientador.usuario,
-    )
-    banca_services.registrar_resultado(
-        banca,
-        nota=3.0,
-        resultado=Projeto.REPROVADO,
-        comentario="Não atendeu aos critérios.",
-        por=orientador.usuario,
-    )
-    client.force_login(orientador.usuario)
-    conteudo = client.get("/orientacoes/").content.decode()
-    assert f"/orientacoes/{projeto.pk}/reabrir/" in conteudo
-    assert f"/orientacoes/{projeto.pk}/cancelar/" in conteudo
+    assert f"/orientacoes/{projeto.pk}/linha-do-tempo/" in resposta.content.decode()
 
 
 @pytest.mark.django_db

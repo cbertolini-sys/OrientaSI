@@ -44,7 +44,7 @@ class Ata(models.Model):
         ordering = ["-gerada_em"]
 
     def __str__(self):
-        return f"Ata {self.numero} — {self.projeto}"
+        return f"Ata {self.numero}: {self.projeto}"
 
 
 class RevisaoSUGRAD(models.Model):
@@ -76,4 +76,4 @@ class RevisaoSUGRAD(models.Model):
         verbose_name_plural = "revisões da SUGRAD"
 
     def __str__(self):
-        return f"Revisão de {self.ata} — {self.get_status_display()}"
+        return f"Revisão de {self.ata} ({self.get_status_display()})"

@@ -10,4 +10,4 @@ Acesse o OrientaSI para responder:
 
 {{ link }}
 
-OrientaSI — Sistema de Gestão de TCC
+OrientaSI, Sistema de Gestão de TCC

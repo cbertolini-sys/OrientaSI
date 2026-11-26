@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block titulo %} — Mural de temas{% endblock %}
+{% block titulo %} · Mural de temas{% endblock %}
 
 {% block conteudo %}
   <article class="mx-auto max-w-3xl rounded-box bg-base-100 p-6 shadow-sm">
@@ -36,7 +36,7 @@
           autofocus
           class="alert alert-error w-full"
         >
-          <p>Não foi possível aplicar o filtro de área escolhido — exibindo temas de todas as áreas.</p>
+          <p>Não foi possível aplicar o filtro de área escolhido. Exibindo temas de todas as áreas.</p>
         </div>
       {% endif %}
       <div class="min-w-48 flex-1">
@@ -56,7 +56,7 @@
                 <p class="font-medium">{{ tema.titulo }}</p>
                 <p class="text-sm text-base-content/80">
                   {% for area in tema.areas.all %}{{ area.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}
-                  — {{ tema.professor.usuario.nome_completo }}
+                  · {{ tema.professor.usuario.nome_completo }}
                 </p>
                 <p class="mt-2">{{ tema.descricao }}</p>
               </div>

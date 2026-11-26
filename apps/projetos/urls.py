@@ -12,6 +12,11 @@ urlpatterns = [
     path("temas/<int:tema_id>/reativar/", views.reativar_tema, name="reativar_tema"),
     path("temas/<int:tema_id>/deletar/", views.deletar_tema, name="deletar_tema"),
     path("orientacoes/", views.orientacoes, name="orientacoes"),
+    path(
+        "orientacoes/finalizadas/",
+        views.orientacoes_finalizadas,
+        name="orientacoes_finalizadas",
+    ),
     path("orientacoes/<int:opcao_id>/aceitar/", views.aceitar_opcao_view, name="aceitar_opcao"),
     path("orientacoes/<int:opcao_id>/recusar/", views.recusar_opcao_view, name="recusar_opcao"),
     path("candidatura/", views.candidatura, name="candidatura"),
@@ -56,5 +61,25 @@ urlpatterns = [
         "orientacoes/criar/",
         views.criar_orientacao_manual_view,
         name="criar_orientacao_manual",
+    ),
+    path(
+        "orientacoes/<int:projeto_id>/linha-do-tempo/",
+        views.linha_do_tempo,
+        name="linha_do_tempo",
+    ),
+    path(
+        "orientacoes/<int:projeto_id>/aprovar-versao/",
+        views.aprovar_versao_view,
+        name="aprovar_versao",
+    ),
+    path(
+        "orientacoes/<int:projeto_id>/pedir-ajuste/",
+        views.pedir_ajuste_view,
+        name="pedir_ajuste",
+    ),
+    path(
+        "orientacoes/<int:projeto_id>/confirmar-tema/",
+        views.confirmar_tema_tcc_ii_view,
+        name="confirmar_tema_tcc_ii",
     ),
 ]

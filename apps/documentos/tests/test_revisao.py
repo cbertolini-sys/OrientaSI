@@ -84,6 +84,54 @@ def test_aprovar_ata_conclui_o_projeto(ata_pendente, sugrad):
 
 
 @pytest.mark.django_db
+def test_aprovar_ata_de_projeto_reprovado_nao_muda_status(sugrad):
+    """Pedido explícito do usuário (2026-09-23): a ata de um projeto
+    `Reprovado` também passa pelo Painel SUGRAD, mas aprová-la não é uma
+    segunda aprovação acadêmica por cima da banca — o projeto continua
+    `Reprovado`, com `reabrir_projeto`/`cancelar_projeto` disponíveis do
+    mesmo jeito de sempre (CLAUDE.md, "Ciclo de Vida", item 6)."""
+    aluno = Usuario.objects.create_user(
+        email="aluno.revisao.reprovado@ufsm.br",
+        password="x",
+        nome_completo="Aluno Revisão Reprovado",
+        papel=Usuario.ALUNO,
+        cpf=_cpf(4),
+    )
+    PerfilAluno.objects.create(usuario=aluno, matricula="2026REVISAO2")
+    professor = Usuario.objects.create_user(
+        email="professor.revisao.reprovado@ufsm.br",
+        password="x",
+        nome_completo="Professor Revisão Reprovado",
+        cpf=_cpf(5),
+    )
+    PerfilProfessor.objects.create(usuario=professor, siape="REVISAO02")
+    projeto = Projeto.objects.create(
+        aluno=aluno,
+        orientador=professor,
+        etapa=Projeto.TCC_I,
+        status=Projeto.REPROVADO,
+        ano=2026,
+        periodo=1,
+    )
+    Banca.objects.create(
+        projeto=projeto,
+        data_hora=timezone.now(),
+        local="Sala 1",
+        status=Banca.REALIZADA,
+        nota=3.0,
+        resultado=Projeto.REPROVADO,
+    )
+    ata = services.gerar_ata(projeto)
+
+    services.aprovar_ata(ata, por=sugrad)
+
+    ata.revisao.refresh_from_db()
+    assert ata.revisao.status == RevisaoSUGRAD.APROVADA
+    projeto.refresh_from_db()
+    assert projeto.status == Projeto.REPROVADO
+
+
+@pytest.mark.django_db
 def test_aprovar_ata_recusa_quem_nao_e_sugrad(ata_pendente):
     with pytest.raises(PermissionDenied):
         services.aprovar_ata(ata_pendente, por=ata_pendente.projeto.orientador)

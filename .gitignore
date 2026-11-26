@@ -18,3 +18,6 @@ staticfiles/
 # Padrão largo (não só o nome nu): o `shelve` do Python pode gerar
 # `.dat`/`.dir`/`.bak` dependendo do backend `dbm` disponível no ambiente.
 celerybeat-schedule*
+# Lista de usuários de teste do banco local (pedido do usuário, 2026-09-23)
+# — nunca commitado, mesmo raciocínio de .env.
+docs/user.txt

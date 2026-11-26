@@ -6,4 +6,4 @@ Este(a) aluno(a) precisa de alocação manual pela coordenação. Acesse o Orien
 
 {{ link }}
 
-OrientaSI — Sistema de Gestão de TCC
+OrientaSI, Sistema de Gestão de TCC

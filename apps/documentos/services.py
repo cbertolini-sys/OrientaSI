@@ -14,11 +14,15 @@ from apps.projetos.models import Projeto
 @transaction.atomic
 def gerar_ata(projeto):
     """Cria a `Ata` da defesa de `projeto`, numerada e com o PDF já
-    renderizado — chamada por `apps.projetos.services.aprovar_projeto`
-    (Bloco E, spec §3.2: aprovar e gerar a ata são o mesmo passo). Não checa
-    permissão: quem decide SE o projeto pode ser aprovado é
-    `aprovar_projeto`; esta função só produz o documento a partir de um
-    projeto já aprovado.
+    renderizado (Bloco E, spec §3.2: aprovar/reprovar e gerar a ata são o
+    mesmo passo). Duas chamadoras, desde o acréscimo pedido explícito do
+    usuário (2026-09-23): `apps.bancas.services.registrar_resultado` (TCC I
+    em qualquer resultado, e TCC II `Reprovado` — sem confirmação nenhuma
+    do orientador no meio) e `apps.projetos.services.aprovar_projeto` (TCC
+    II `Aprovado`/`Aprovado com Ressalvas`, depois da confirmação). Não
+    checa permissão: quem decide SE/QUANDO gerar é a chamadora; esta
+    função só produz o documento a partir de um `Projeto` cujo resultado
+    já está definido, aprovado ou reprovado.
 
     `@transaction.atomic` (achado H8 da auditoria, 2026-09-22): a criação da
     `Ata` + da `RevisaoSUGRAD` associada agora commitam juntas — antes, uma
@@ -64,7 +68,7 @@ def gerar_ata(projeto):
         if nome_da_constraint != "documentos_ata_numero_97046ab9_uniq":
             raise
         raise ValidationError(
-            "Já existe uma ata com este número — tente aprovar de novo em um instante."
+            "Já existe uma ata com este número. Tente aprovar de novo em um instante."
         ) from None
 
     RevisaoSUGRAD.objects.create(ata=ata)
@@ -78,6 +82,16 @@ def gerar_ata(projeto):
 def aprovar_ata(ata, por):
     """A SUGRAD aprova a ata — fecha `Aprovado` → `Concluído` (Bloco E,
     spec §5.2). Permissão por papel (§3.5), não por posse do projeto.
+
+    **Acréscimo posterior, pedido explícito do usuário (2026-09-23):** a
+    ata de um projeto `Reprovado` também passa pelo Painel SUGRAD (mesmo
+    fluxo de aprovar/devolver), mas aprová-la NÃO muda `Projeto.status` —
+    ele continua `Reprovado`, com `reabrir_projeto`/`cancelar_projeto`
+    disponíveis do mesmo jeito de sempre (CLAUDE.md, "Ciclo de Vida", item
+    6). "Aprovar a ata" aqui é só a SUGRAD confirmando o RECEBIMENTO do
+    documento, não uma segunda aprovação acadêmica por cima da banca — só
+    um projeto `Aprovado` vira `Concluído` (e só um TCC I `Concluído`
+    dispara `criar_tcc_ii_automatico`).
 
     `@transaction.atomic` (achado C3/H8 da auditoria, 2026-09-22): antes, a
     `RevisaoSUGRAD` virava `APROVADA` e o `Projeto` virava `CONCLUIDO` em
@@ -123,13 +137,14 @@ def aprovar_ata(ata, por):
     # `ata.revisao` no mesmo processo) veria o status ANTIGO.
     ata.revisao = revisao
 
-    ata.projeto.status = Projeto.CONCLUIDO
-    ata.projeto.save(update_fields=["status"])
+    if ata.projeto.status == Projeto.APROVADO:
+        ata.projeto.status = Projeto.CONCLUIDO
+        ata.projeto.save(update_fields=["status"])
 
-    if ata.projeto.etapa == Projeto.TCC_I:
-        from apps.projetos.services import criar_tcc_ii_automatico
+        if ata.projeto.etapa == Projeto.TCC_I:
+            from apps.projetos.services import criar_tcc_ii_automatico
 
-        criar_tcc_ii_automatico(ata.projeto)
+            criar_tcc_ii_automatico(ata.projeto)
 
 
 @transaction.atomic

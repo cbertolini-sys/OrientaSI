@@ -3,14 +3,19 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db.models import Count, Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from apps.comum.semestre import semestre_vigente
 from apps.projetos import permissions, services
 from apps.projetos.forms import (
     FormularioCandidatura,
     FormularioConcederLimite,
+    FormularioConfirmacaoCorrecao,
+    FormularioConfirmarTemaTccII,
     FormularioCriarOrientacaoManual,
     FormularioFiltroMural,
+    FormularioPedirAjuste,
     FormularioRecusaOpcao,
     FormularioSubmissao,
     FormularioTema,
@@ -304,12 +309,7 @@ def orientacoes(request):
         }
         for opcao in services.manifestacoes_pendentes(professor)
     ]
-    from apps.bancas.services import anexar_banca_ativa
-
     orientandos = list(services.orientandos_atuais(professor))
-    anexar_banca_ativa(orientandos)
-    for projeto in orientandos:
-        projeto.ata_ativa = projeto.atas.select_related("revisao").order_by("-gerada_em").first()
     return render(
         request,
         "projetos/orientacoes.html",
@@ -318,6 +318,43 @@ def orientacoes(request):
             "orientandos": orientandos,
             "formulario_orientacao": FormularioCriarOrientacaoManual(professor=professor),
         },
+    )
+
+
+@login_required
+def orientacoes_finalizadas(request):
+    """Orientações `CONCLUÍDO` do professor autenticado — card de
+    quantidade + lista (aluno, ano/período em que finalizou, tema), pedido
+    explícito do usuário (2026-09-23). Complemento de `orientacoes`
+    (`/orientacoes/`), que exclui justamente os projetos terminais.
+
+    "Ano/período em que finalizou" não é `Projeto.ano`/`Projeto.periodo`
+    (o semestre em que o projeto NASCEU, congelado na criação — spec
+    §3.4): é derivado de `RevisaoSUGRAD.decidida_em`, o timestamp real de
+    quando a SUGRAD aprovou a ata e o projeto virou `CONCLUIDO`
+    (`apps.documentos.services.aprovar_ata`), passado por
+    `semestre_vigente()` pra reaproveitar a MESMA lógica de corte de
+    semestre do resto do sistema, em vez de reinventar a conta."""
+    permissions.garante(
+        permissions.pode_criar_tema(request.user),
+        "Somente professores acessam orientações finalizadas.",
+    )
+    professor = request.user.perfil_professor
+    projetos = list(services.orientacoes_finalizadas(professor))
+    for projeto in projetos:
+        atas = list(projeto.atas.all())
+        revisao = atas[0].revisao if atas and hasattr(atas[0], "revisao") else None
+        if revisao and revisao.decidida_em:
+            ano, periodo = semestre_vigente(timezone.localtime(revisao.decidida_em).date())
+            projeto.ano_finalizado = ano
+            projeto.periodo_finalizado = periodo
+        else:
+            projeto.ano_finalizado = None
+            projeto.periodo_finalizado = None
+    return render(
+        request,
+        "projetos/orientacoes_finalizadas.html",
+        {"projetos": projetos, "quantidade": len(projetos)},
     )
 
 
@@ -347,7 +384,7 @@ def aceitar_opcao_view(request, opcao_id):
     except ValidationError as erro:
         messages.error(request, erro.messages[0])
     else:
-        messages.success(request, "Manifestação aceita — o projeto de orientação foi criado.")
+        messages.success(request, "Manifestação aceita. O projeto de orientação foi criado.")
     return redirect("projetos:orientacoes")
 
 
@@ -565,7 +602,13 @@ def meu_tcc(request):
     if projeto.etapa == Projeto.TCC_II:
         itens_correcao_pendentes = projeto.itens_correcao.filter(concluido=False)
         ja_assinou = hasattr(projeto, "termo_publicacao")
-        pode_assinar = projeto.status == Projeto.APROVADO_COM_RESSALVAS and not ja_assinou
+        # `APROVADO` entrou ao lado de `APROVADO_COM_RESSALVAS` (acréscimo
+        # posterior, pedido explícito do usuário, 2026-09-23): o termo
+        # continua obrigatório mesmo quando a banca aprovou direto, sem
+        # ressalva nenhuma (ver `services.assinar_termo_publicacao`).
+        pode_assinar = (
+            projeto.status in (Projeto.APROVADO_COM_RESSALVAS, Projeto.APROVADO) and not ja_assinou
+        )
 
     if request.method == "POST" and request.POST.get("acao") == "assinar_termo":
         # `try/except` (achado H6/H7 da auditoria, 2026-09-22): a checagem
@@ -737,6 +780,88 @@ def revogar_limite_view(request, limite_id):
 
 @login_required
 @require_POST
+def aprovar_versao_view(request, projeto_id):
+    """Orientador aprova a versão ATUAL da submissão, liberando o
+    agendamento da banca (pedido explícito do usuário, 2026-09-23). Lookup
+    escopado ao orientador autenticado, mesmo padrão de
+    `desativar_tema`/`reabrir_projeto_view`."""
+    projeto = get_object_or_404(Projeto, pk=projeto_id, orientador=request.user)
+    try:
+        services.revisar_submissao(projeto, por=request.user, aprovado=True)
+    except ValidationError as erro:
+        messages.error(request, erro.messages[0])
+    else:
+        messages.success(request, "Versão aprovada. Já é possível agendar a banca.")
+    return redirect("projetos:linha_do_tempo", projeto_id=projeto.pk)
+
+
+@login_required
+def pedir_ajuste_view(request, projeto_id):
+    """Orientador pede um ajuste na submissão ATUAL, com um comentário
+    (pedido explícito do usuário, 2026-09-23) — o aluno vê o motivo em
+    Meu TCC e reenvia. Formulário de verdade (não só POST), mesmo padrão
+    de `recusar_opcao_view`: o comentário é obrigatório."""
+    projeto = get_object_or_404(Projeto, pk=projeto_id, orientador=request.user)
+    if request.method == "POST":
+        formulario = FormularioPedirAjuste(request.POST)
+        if formulario.is_valid():
+            try:
+                services.revisar_submissao(
+                    projeto,
+                    por=request.user,
+                    aprovado=False,
+                    comentario=formulario.cleaned_data["comentario"],
+                )
+            except ValidationError as erro:
+                formulario.add_error(None, erro.messages[0])
+            else:
+                messages.success(request, "Ajuste solicitado ao aluno.")
+                return redirect("projetos:linha_do_tempo", projeto_id=projeto.pk)
+    else:
+        formulario = FormularioPedirAjuste()
+
+    return render(
+        request,
+        "projetos/pedir_ajuste.html",
+        {"formulario": formulario, "projeto": projeto},
+    )
+
+
+@login_required
+def confirmar_tema_tcc_ii_view(request, projeto_id):
+    """Orientador confirma (ou troca) o tema copiado automaticamente pro
+    TCC II recém-criado (pedido explícito do usuário, 2026-09-23) — passo
+    obrigatório: `services.enviar_submissao` recusa o aluno enquanto
+    `tema_confirmado` continuar `False`."""
+    projeto = get_object_or_404(Projeto, pk=projeto_id, orientador=request.user)
+    professor = request.user.perfil_professor
+
+    if request.method == "POST":
+        formulario = FormularioConfirmarTemaTccII(request.POST, professor=professor)
+        if formulario.is_valid():
+            try:
+                services.confirmar_tema_tcc_ii(
+                    projeto, tema=formulario.cleaned_data["tema"], por=request.user
+                )
+            except ValidationError as erro:
+                formulario.add_error(None, erro.messages[0])
+            else:
+                messages.success(request, "Tema do TCC II confirmado.")
+                return redirect("projetos:linha_do_tempo", projeto_id=projeto.pk)
+    else:
+        formulario = FormularioConfirmarTemaTccII(
+            professor=professor, initial={"tema": projeto.tema}
+        )
+
+    return render(
+        request,
+        "projetos/confirmar_tema_tcc_ii.html",
+        {"formulario": formulario, "projeto": projeto},
+    )
+
+
+@login_required
+@require_POST
 def reabrir_projeto_view(request, projeto_id):
     """Reabre um `Projeto` `REPROVADO` — volta a `EM_ANDAMENTO` (Bloco D,
     spec §7). Lookup escopado ao orientador autenticado, mesmo padrão de
@@ -775,19 +900,52 @@ def cancelar_projeto_view(request, projeto_id):
 
 
 @login_required
-@require_POST
 def aprovar_projeto_view(request, projeto_id):
     """Aprova um `Projeto` `Aprovado com Ressalvas` — gera a ata e notifica
     a SUGRAD (Bloco E, spec §7). Lookup escopado ao orientador autenticado,
-    mesmo padrão de `desativar_tema`."""
+    mesmo padrão de `desativar_tema`.
+
+    Ganhou um formulário de verdade (nota final + parecer, pedido
+    explícito do usuário, 2026-09-23) — antes era só um botão de POST sem
+    corpo nenhum; `services.aprovar_projeto` agora exige `nota`/`parecer`
+    e grava os dois na banca."""
+    from apps.bancas.models import Banca
+
     projeto = get_object_or_404(Projeto, pk=projeto_id, orientador=request.user)
-    try:
-        services.aprovar_projeto(projeto, por=request.user)
-    except ValidationError as erro:
-        messages.error(request, erro.messages[0])
+    banca_realizada = projeto.bancas.filter(status=Banca.REALIZADA).order_by("-data_hora").first()
+
+    if request.method == "POST":
+        formulario = FormularioConfirmacaoCorrecao(request.POST)
+        if formulario.is_valid():
+            try:
+                services.aprovar_projeto(
+                    projeto,
+                    por=request.user,
+                    nota=formulario.cleaned_data["nota"],
+                    parecer=formulario.cleaned_data["parecer"],
+                )
+            except ValidationError as erro:
+                formulario.add_error(None, erro.messages[0])
+            else:
+                messages.success(request, "Projeto aprovado. A ata foi gerada e enviada à SUGRAD.")
+                return redirect("projetos:linha_do_tempo", projeto_id=projeto.pk)
     else:
-        messages.success(request, "Projeto aprovado. A ata foi gerada e enviada à SUGRAD.")
-    return redirect("projetos:orientacoes")
+        # Pré-carrega com a nota/comentário já registrados na banca (o
+        # orientador normalmente só confirma o que já disse na defesa,
+        # não digita do zero) — `initial`, não `instance`: o formulário é
+        # `forms.Form` solto, não um `ModelForm` da `Banca`.
+        formulario = FormularioConfirmacaoCorrecao(
+            initial={
+                "nota": banca_realizada.nota if banca_realizada else None,
+                "parecer": banca_realizada.comentario if banca_realizada else "",
+            }
+        )
+
+    return render(
+        request,
+        "projetos/aprovar_projeto.html",
+        {"formulario": formulario, "projeto": projeto},
+    )
 
 
 @login_required
@@ -860,3 +1018,121 @@ def criar_orientacao_manual_view(request):
         formulario = FormularioCriarOrientacaoManual(professor=professor)
 
     return render(request, "projetos/criar_orientacao.html", {"formulario": formulario})
+
+
+@login_required
+def linha_do_tempo(request, projeto_id):
+    """Acompanhamento do aluno em TCC I e TCC II, numa tela só, comum ao
+    aluno, ao orientador e à coordenação (pedido explícito do usuário,
+    2026-09-23): "visualização + ações" — os botões que hoje ficam soltos
+    em Orientandos atuais (agendar banca, aprovar, gerenciar correções,
+    reenviar à SUGRAD, reabrir/cancelar) migram pra dentro do passo certo
+    do fluxograma aqui, e Orientandos atuais/Painel de orientações/Meu TCC
+    passam só a linkar pra cá.
+
+    Sem escopar o lookup do `Projeto` a um usuário (ao contrário do resto
+    do app, ex. `aprovar_projeto_view`): os três papéis alcançam o MESMO
+    projeto por razões diferentes (posse ou papel), então a checagem vem
+    DEPOIS, explícita (`pode_ver_linha_do_tempo`), não embutida no
+    queryset — um `get_object_or_404` escopado esconderia "projeto de
+    outro professor" atrás do mesmo 404 de "projeto inexistente" pro
+    aluno/coordenação, que têm posse/papel diferentes do professor.
+
+    `pode_agir` fica em CADA projeto (`tcc_i`/`tcc_ii`), não uma flag só
+    pra página inteira: `trocar_orientador` (Bloco C) pode dar ao TCC I e
+    ao TCC II do mesmo aluno orientadores DIFERENTES, então "este usuário
+    pode agir" precisa ser respondido por projeto, não pelo aluno como um
+    todo."""
+    projeto = get_object_or_404(Projeto, pk=projeto_id)
+    permissions.garante(
+        permissions.pode_ver_linha_do_tempo(request.user, projeto),
+        "Você não tem acesso a esta orientação.",
+    )
+    tcc_i, tcc_ii = services.linha_do_tempo_do_aluno(projeto)
+
+    from apps.bancas.models import Banca
+    from apps.bancas.services import anexar_banca_ativa
+
+    existentes = [p for p in (tcc_i, tcc_ii) if p is not None]
+    anexar_banca_ativa(existentes)
+    for p in existentes:
+        p.ata_ativa = p.atas.select_related("revisao").order_by("-gerada_em").first()
+        p.pode_agir = request.user == p.orientador
+        p.enviou_trabalho = hasattr(p, "submissao")
+        p.pronto_para_aprovar = True
+    if tcc_ii is not None:
+        # Anotações só do TCC II (achado H4/H6 da auditoria: checklist e
+        # termo são exclusivos do TCC II — replicar aqui a MESMA leitura
+        # que `services.aprovar_projeto` já faz, não uma checagem nova).
+        tcc_ii.itens_correcao_lista = list(tcc_ii.itens_correcao.all())
+        tcc_ii.checklist_pendentes = sum(
+            1 for item in tcc_ii.itens_correcao_lista if not item.concluido
+        )
+        tcc_ii.termo_assinado = hasattr(tcc_ii, "termo_publicacao")
+        banca_realizada = (
+            tcc_ii.bancas.filter(status=Banca.REALIZADA).order_by("-data_hora").first()
+        )
+        tcc_ii.versao_revisada_enviada = bool(
+            tcc_ii.enviou_trabalho
+            and banca_realizada is not None
+            and tcc_ii.submissao.atualizada_em > banca_realizada.data_hora
+        )
+        # `veio_de_ressalvas` (acréscimo posterior, pedido explícito do
+        # usuário, 2026-09-23): só um TCC II "Aprovado com Ressalvas" na
+        # banca passa pelo checklist/termo/versão revisada — um "Aprovado"
+        # direto não tem nada para corrigir. Sem banca realizada ainda
+        # (`None`), assume `True`: a defesa ainda não aconteceu, então o
+        # roadmap completo (checklist/termo/versão revisada) continua
+        # válido até se provar desnecessário.
+        tcc_ii.veio_de_ressalvas = (
+            banca_realizada is None or banca_realizada.resultado == Projeto.APROVADO_COM_RESSALVAS
+        )
+        # Botão "Aprovar" só aparece pronto pra funcionar (achado do
+        # pedido do usuário, migrando de orientacoes.html: TCC II em
+        # Aprovado com Ressalvas mostrava "Gerenciar correções", NUNCA
+        # "Aprovar" direto — mostrar aqui um botão que ia falhar contra os
+        # três gates de `services.aprovar_projeto` seria pior UX que não
+        # mostrar nada). Sem ressalvas, os três gates não se aplicam
+        # (mesma leitura de `services.aprovar_projeto`) — só falta a
+        # nota/parecer.
+        # `termo_assinado` é obrigatório nos dois caminhos (achado desta
+        # rodada, 2026-09-23: sem ele, um TCC II aprovado direto concluiria
+        # sem nunca poder aparecer no catálogo público — ver o comentário
+        # equivalente em `services.aprovar_projeto`); checklist/versão
+        # revisada só entram quando `veio_de_ressalvas`.
+        if tcc_ii.veio_de_ressalvas:
+            tcc_ii.pronto_para_aprovar = (
+                tcc_ii.checklist_pendentes == 0
+                and tcc_ii.termo_assinado
+                and tcc_ii.versao_revisada_enviada
+            )
+        else:
+            tcc_ii.pronto_para_aprovar = tcc_ii.termo_assinado
+
+    return render(
+        request,
+        "projetos/linha_do_tempo.html",
+        {
+            "aluno": projeto.aluno,
+            "tcc_i": tcc_i,
+            "tcc_ii": tcc_ii,
+            "eh_aluno": request.user == projeto.aluno,
+            # Só usado pelo template quando `tcc_i` existe, `tcc_ii` ainda
+            # não, e `tcc_i.status != "CANCELADO"` — a mesma sequência de
+            # títulos de `templates/projetos/_linha_do_tempo_etapas.html`,
+            # pro roadmap pendente do TCC II ("linha completa", pedido do
+            # usuário, 2026-09-23). Título só, sem estado nenhum: não há
+            # `Projeto` de verdade ainda pra ler status de banca/checklist.
+            "tcc_ii_passos_futuros": [
+                "Tema e orientador",
+                "Envio do trabalho",
+                "Banca e resultado",
+                "Checklist de correções",
+                "Termo de aceite de publicação",
+                "Versão final revisada",
+                "Confirmação da correção",
+                "Ata e revisão da SUGRAD",
+                "TCC II concluído",
+            ],
+        },
+    )

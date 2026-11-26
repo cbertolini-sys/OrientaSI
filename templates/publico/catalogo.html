@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block titulo %} — Catálogo de TCCs{% endblock %}
+{% block titulo %} · Catálogo de TCCs{% endblock %}
 
 {% block conteudo %}
   <article class="mx-auto max-w-3xl rounded-box bg-base-100 p-6 shadow-sm">
@@ -48,7 +48,7 @@
               {{ projeto.tema.descricao|truncatewords:40 }}
             </p>
             <p class="mt-2 text-sm">
-              Autor: {{ projeto.aluno.nome_completo }} —
+              Autor: {{ projeto.aluno.nome_completo }} ·
               Orientador: {{ projeto.orientador.nome_completo }}
             </p>
             <p class="mt-2">

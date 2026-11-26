@@ -11,4 +11,4 @@ Este link vale por {{ validade_dias }} dias e pode ser usado uma única vez.
 
 Se você não esperava este convite, ignore esta mensagem.
 
-OrientaSI — Sistema de Gestão de TCC
+OrientaSI, Sistema de Gestão de TCC

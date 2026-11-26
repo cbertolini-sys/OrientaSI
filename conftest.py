@@ -871,7 +871,10 @@ def cria_professor_com_banca_agendada_para_rotas():
         periodo=periodo,
     )
     Submissao.objects.create(
-        projeto=projeto, pdf="submissoes/rota-banca.pdf", editavel="submissoes/rota-banca.docx"
+        projeto=projeto,
+        pdf="submissoes/rota-banca.pdf",
+        editavel="submissoes/rota-banca.docx",
+        aprovada_pelo_orientador=True,
     )
 
     membro1 = Usuario.objects.create_user(
@@ -898,12 +901,16 @@ def cria_professor_com_banca_agendada_para_rotas():
 def cria_sugrad_com_ata_pendente_para_rotas():
     """Fábrica de `/painel/sugrad/` (Bloco E): conta SUGRAD com uma `Ata`
     `PENDENTE` já gerada, para a lista do painel não ficar vazia na
-    medição."""
+    medição.
+
+    TCC I `Aprovado` (não mais "com ressalvas", acréscimo posterior,
+    pedido explícito do usuário, 2026-09-24): `registrar_resultado` já
+    gera a `Ata` na hora pra esse resultado — sem passo de confirmação
+    nenhum, `aprovar_projeto` recusaria um TCC I direto."""
     from apps.bancas.services import agendar_banca, registrar_resultado
     from apps.comum.semestre import semestre_vigente
     from apps.contas.models import PerfilAluno, PerfilProfessor, Usuario
     from apps.projetos.models import Projeto, Submissao
-    from apps.projetos.services import aprovar_projeto
 
     sugrad = Usuario.objects.create_user(
         email="sugrad-das-rotas@ufsm.br",
@@ -940,7 +947,10 @@ def cria_sugrad_com_ata_pendente_para_rotas():
         periodo=periodo,
     )
     Submissao.objects.create(
-        projeto=projeto, pdf="submissoes/rota-ata.pdf", editavel="submissoes/rota-ata.docx"
+        projeto=projeto,
+        pdf="submissoes/rota-ata.pdf",
+        editavel="submissoes/rota-ata.docx",
+        aprovada_pelo_orientador=True,
     )
 
     membro1 = Usuario.objects.create_user(
@@ -968,12 +978,10 @@ def cria_sugrad_com_ata_pendente_para_rotas():
     registrar_resultado(
         banca,
         nota=8.5,
-        resultado=Projeto.APROVADO_COM_RESSALVAS,
+        resultado=Projeto.APROVADO,
         comentario="Boa apresentação.",
         por=orientador,
     )
-
-    aprovar_projeto(projeto, por=orientador)
 
     return sugrad
 
@@ -1038,6 +1046,127 @@ def cria_professor_com_correcao_para_rotas():
 
     orientador.projeto_id_para_rota = projeto.pk
     return orientador
+
+
+def cria_aluno_com_linha_do_tempo_para_rotas():
+    """Fábrica de `/orientacoes/<projeto_id>/linha-do-tempo/` (pedido do
+    usuário, 2026-09-23): TCC I `Concluído` + TCC II `Em Andamento` do
+    MESMO aluno — pra que o ramo "TCC II existe" do template (checklist,
+    termo, o bloco inteiro da segunda seção) entre na medição, não só a
+    metade do fluxograma que um TCC I sozinho alcançaria (mesma lição de
+    `cria_professor_com_manifestacao_para_rotas`, acima). Devolve o ALUNO
+    (não o orientador): `pode_ver_linha_do_tempo` aceita os dois, e
+    autenticar como aluno também mede o ramo `eh_aluno` do template (os
+    links "Enviar agora"/"Assinar agora" que só aparecem pra ele)."""
+    from apps.comum.semestre import semestre_vigente
+    from apps.contas.models import PerfilAluno, PerfilProfessor, Usuario
+    from apps.projetos.models import Projeto
+
+    orientador = PerfilProfessor.objects.create(
+        usuario=Usuario.objects.create_user(
+            email="professor-linhadotempo-das-rotas@ufsm.br",
+            password="x",
+            nome_completo="Professor Linha do Tempo das Rotas",
+            cpf=_gera_cpf_das_rotas(50),
+        ),
+        siape="1000030",
+    )
+    aluno = Usuario.objects.create_user(
+        email="aluno-linhadotempo-das-rotas@ufsm.br",
+        password="x",
+        nome_completo="Aluno Linha do Tempo das Rotas",
+        cpf=_gera_cpf_das_rotas(51),
+        papel=Usuario.ALUNO,
+    )
+    PerfilAluno.objects.create(usuario=aluno, matricula="2026399930")
+
+    ano, periodo = semestre_vigente()
+    tcc_i = Projeto.objects.create(
+        aluno=aluno,
+        orientador=orientador.usuario,
+        etapa=Projeto.TCC_I,
+        status=Projeto.CONCLUIDO,
+        ano=ano,
+        periodo=periodo,
+    )
+    tcc_ii = Projeto.objects.create(
+        aluno=aluno,
+        orientador=orientador.usuario,
+        etapa=Projeto.TCC_II,
+        status=Projeto.APROVADO_COM_RESSALVAS,
+        anterior=tcc_i,
+        ano=ano,
+        periodo=periodo,
+    )
+    aluno.projeto_id_para_rota = tcc_ii.pk
+    return aluno
+
+
+def cria_professor_com_orientacao_finalizada_para_rotas():
+    """Fábrica de `/orientacoes/finalizadas/` (pedido do usuário,
+    2026-09-23): professor com um `Projeto` `CONCLUIDO` de verdade (banca
+    realizada, ata gerada e aprovada pela SUGRAD — não só
+    `status=CONCLUIDO` gravado direto), pra que `RevisaoSUGRAD.decidida_em`
+    exista e o ano/período que a tela deriva dele entre na medição."""
+    from apps.bancas.models import Banca
+    from apps.comum.semestre import semestre_vigente
+    from apps.contas.models import Area, PerfilAluno, PerfilProfessor, Usuario
+    from apps.documentos.services import aprovar_ata, gerar_ata
+    from apps.projetos.models import Projeto, Tema
+
+    orientador = PerfilProfessor.objects.create(
+        usuario=Usuario.objects.create_user(
+            email="professor-finalizadas-das-rotas@ufsm.br",
+            password="x",
+            nome_completo="Professor Finalizadas das Rotas",
+            cpf=_gera_cpf_das_rotas(52),
+        ),
+        siape="1000031",
+    )
+    aluno = Usuario.objects.create_user(
+        email="aluno-finalizadas-das-rotas@ufsm.br",
+        password="x",
+        nome_completo="Aluno Finalizadas das Rotas",
+        cpf=_gera_cpf_das_rotas(53),
+        papel=Usuario.ALUNO,
+    )
+    PerfilAluno.objects.create(usuario=aluno, matricula="2026399931")
+    area = Area.objects.create(nome="Área Finalizadas das Rotas")
+    tema = Tema.objects.create(
+        professor=orientador,
+        titulo="Tema Finalizadas das Rotas",
+        descricao="Descrição do tema finalizado das rotas.",
+    )
+    tema.areas.set([area])
+
+    ano, periodo = semestre_vigente()
+    projeto = Projeto.objects.create(
+        aluno=aluno,
+        orientador=orientador.usuario,
+        tema=tema,
+        etapa=Projeto.TCC_I,
+        status=Projeto.APROVADO,
+        ano=ano,
+        periodo=periodo,
+    )
+    Banca.objects.create(
+        projeto=projeto,
+        data_hora=timezone.now(),
+        local="Sala Finalizadas das Rotas",
+        status=Banca.REALIZADA,
+        nota=9.0,
+        resultado=Projeto.APROVADO,
+    )
+    ata = gerar_ata(projeto)
+    sugrad = Usuario.objects.create_user(
+        email="sugrad-finalizadas-das-rotas@ufsm.br",
+        password="x",
+        nome_completo="SUGRAD Finalizadas das Rotas",
+        papel=Usuario.SUGRAD,
+        cpf=None,
+    )
+    aprovar_ata(ata, por=sugrad)
+    return orientador.usuario
 
 
 def cria_projeto_catalogavel_para_rotas():
@@ -1139,6 +1268,99 @@ def cria_banca_agendada_para_calendario_das_rotas():
         status=Banca.AGENDADA,
     )
     return aluno
+
+
+def cria_professor_com_submissao_pendente_de_revisao_para_rotas():
+    """Fábrica de `/orientacoes/<projeto_id>/pedir-ajuste/` (pedido explícito
+    do usuário, 2026-09-23): professor orientador com um `Projeto`
+    `EM_ANDAMENTO` e uma `Submissao` recém-enviada, ainda não revisada
+    (`aprovada_pelo_orientador=False`, padrão do campo) — o único estado em
+    que "Pedir ajuste" faz sentido."""
+    from apps.comum.semestre import semestre_vigente
+    from apps.contas.models import PerfilAluno, PerfilProfessor, Usuario
+    from apps.projetos.models import Projeto, Submissao
+
+    orientador = Usuario.objects.create_user(
+        email="professor-pedirajuste-das-rotas@ufsm.br",
+        password="x",
+        nome_completo="Professor Pedir Ajuste das Rotas",
+        cpf=_gera_cpf_das_rotas(54),
+    )
+    PerfilProfessor.objects.create(usuario=orientador, siape="1000032")
+    aluno = Usuario.objects.create_user(
+        email="aluno-pedirajuste-das-rotas@ufsm.br",
+        password="x",
+        nome_completo="Aluno Pedir Ajuste das Rotas",
+        cpf=_gera_cpf_das_rotas(55),
+        papel=Usuario.ALUNO,
+    )
+    PerfilAluno.objects.create(usuario=aluno, matricula="2026399932")
+
+    ano, periodo = semestre_vigente()
+    projeto = Projeto.objects.create(
+        aluno=aluno,
+        orientador=orientador,
+        etapa=Projeto.TCC_I,
+        status=Projeto.EM_ANDAMENTO,
+        ano=ano,
+        periodo=periodo,
+    )
+    Submissao.objects.create(
+        projeto=projeto,
+        pdf="submissoes/rota-pedirajuste.pdf",
+        editavel="submissoes/rota-pedirajuste.docx",
+    )
+    orientador.projeto_id_para_rota = projeto.pk
+    return orientador
+
+
+def cria_professor_com_tcc_ii_sem_tema_confirmado_para_rotas():
+    """Fábrica de `/orientacoes/<projeto_id>/confirmar-tema/` (pedido
+    explícito do usuário, 2026-09-23): professor orientador com um TCC II
+    como o criado por `criar_tcc_ii_automatico` (`tema_confirmado=False`), o
+    único estado em que esta tela faz sentido."""
+    from apps.comum.semestre import semestre_vigente
+    from apps.contas.models import Area, PerfilAluno, PerfilProfessor, Usuario
+    from apps.projetos.models import Projeto, Tema
+
+    orientador = PerfilProfessor.objects.create(
+        usuario=Usuario.objects.create_user(
+            email="professor-confirmartema-das-rotas@ufsm.br",
+            password="x",
+            nome_completo="Professor Confirmar Tema das Rotas",
+            cpf=_gera_cpf_das_rotas(56),
+        ),
+        siape="1000033",
+    )
+    aluno = Usuario.objects.create_user(
+        email="aluno-confirmartema-das-rotas@ufsm.br",
+        password="x",
+        nome_completo="Aluno Confirmar Tema das Rotas",
+        cpf=_gera_cpf_das_rotas(57),
+        papel=Usuario.ALUNO,
+    )
+    PerfilAluno.objects.create(usuario=aluno, matricula="2026399933")
+    area = Area.objects.create(nome="Área Confirmar Tema das Rotas")
+    tema = Tema.objects.create(
+        professor=orientador,
+        titulo="Tema Confirmar Tema das Rotas",
+        descricao="Descrição do tema a confirmar.",
+    )
+    tema.areas.set([area])
+
+    ano, periodo = semestre_vigente()
+    projeto = Projeto.objects.create(
+        aluno=aluno,
+        orientador=orientador.usuario,
+        tema=tema,
+        tema_confirmado=False,
+        etapa=Projeto.TCC_II,
+        status=Projeto.EM_ANDAMENTO,
+        ano=ano,
+        periodo=periodo,
+    )
+    orientador.usuario.projeto_id_para_rota = projeto.pk
+    return orientador.usuario
 
 
 # Lista única de rotas submetidas às cinco suítes transversais
@@ -1305,7 +1527,19 @@ ROTAS = [
         lambda usuario: f"/bancas/{usuario.projeto_id_para_rota}/correcoes/",
         "form",
         fabrica_usuario=cria_professor_com_correcao_para_rotas,
-        h1="Correções — Aluno Correção das Rotas",
+        h1="Correções de Aluno Correção das Rotas",
+    ),
+    Rota(
+        lambda usuario: f"/orientacoes/{usuario.projeto_id_para_rota}/linha-do-tempo/",
+        "h1",
+        fabrica_usuario=cria_aluno_com_linha_do_tempo_para_rotas,
+        h1="Linha do tempo de Aluno Linha do Tempo das Rotas",
+    ),
+    Rota(
+        "/orientacoes/finalizadas/",
+        "h1",
+        fabrica_usuario=cria_professor_com_orientacao_finalizada_para_rotas,
+        h1="Orientações finalizadas",
     ),
     Rota(
         "/catalogo/",
@@ -1323,6 +1557,24 @@ ROTAS = [
         "/sobre/",
         "h1",
         h1="Sobre o OrientaSI",
+    ),
+    Rota(
+        lambda usuario: f"/orientacoes/{usuario.projeto_id_para_rota}/aprovar/",
+        "form",
+        fabrica_usuario=cria_professor_com_correcao_para_rotas,
+        h1="Confirmar correção",
+    ),
+    Rota(
+        lambda usuario: f"/orientacoes/{usuario.projeto_id_para_rota}/pedir-ajuste/",
+        "form",
+        fabrica_usuario=cria_professor_com_submissao_pendente_de_revisao_para_rotas,
+        h1="Pedir ajuste",
+    ),
+    Rota(
+        lambda usuario: f"/orientacoes/{usuario.projeto_id_para_rota}/confirmar-tema/",
+        "form",
+        fabrica_usuario=cria_professor_com_tcc_ii_sem_tema_confirmado_para_rotas,
+        h1="Confirmar tema do TCC II",
     ),
 ]
 

@@ -25,7 +25,7 @@ class FormularioBanca(MisturaAcessibilidadeFormulario, forms.Form):
         label="Local", max_length=200, widget=forms.TextInput(attrs={"class": "input w-full"})
     )
     membro_1_professor = forms.ModelChoiceField(
-        label="1º membro — professor (deixe em branco se for externo)",
+        label="1º membro: professor (deixe em branco se for externo)",
         queryset=PerfilProfessor.objects.select_related("usuario").order_by(
             "usuario__nome_completo"
         ),
@@ -33,13 +33,13 @@ class FormularioBanca(MisturaAcessibilidadeFormulario, forms.Form):
         widget=forms.Select(attrs={"class": "select w-full"}),
     )
     membro_1_externo = forms.CharField(
-        label="1º membro — nome, se for externo",
+        label="1º membro: nome, se for externo",
         max_length=200,
         required=False,
         widget=forms.TextInput(attrs={"class": "input w-full"}),
     )
     membro_2_professor = forms.ModelChoiceField(
-        label="2º membro — professor (deixe em branco se for externo)",
+        label="2º membro: professor (deixe em branco se for externo)",
         queryset=PerfilProfessor.objects.select_related("usuario").order_by(
             "usuario__nome_completo"
         ),
@@ -47,7 +47,7 @@ class FormularioBanca(MisturaAcessibilidadeFormulario, forms.Form):
         widget=forms.Select(attrs={"class": "select w-full"}),
     )
     membro_2_externo = forms.CharField(
-        label="2º membro — nome, se for externo",
+        label="2º membro: nome, se for externo",
         max_length=200,
         required=False,
         widget=forms.TextInput(attrs={"class": "input w-full"}),
@@ -68,11 +68,11 @@ class FormularioBanca(MisturaAcessibilidadeFormulario, forms.Form):
         nome_externo = (self.cleaned_data.get(f"membro_{indice}_externo") or "").strip()
         if professor and nome_externo:
             raise ValidationError(
-                f"Preencha só um campo para o {indice}º membro — professor OU nome externo, "
+                f"Preencha só um campo para o {indice}º membro: professor OU nome externo, "
                 "não os dois."
             )
         if not professor and not nome_externo:
-            raise ValidationError(f"Preencha o {indice}º membro — professor ou nome externo.")
+            raise ValidationError(f"Preencha o {indice}º membro: professor ou nome externo.")
         return {"professor": professor} if professor else {"nome_externo": nome_externo}
 
     def clean(self):
@@ -101,7 +101,15 @@ class FormularioBanca(MisturaAcessibilidadeFormulario, forms.Form):
 
 class FormularioResultadoBanca(MisturaAcessibilidadeFormulario, forms.Form):
     """Registro do resultado da apresentação (Bloco D, spec §7): uma nota,
-    um resultado, um comentário — nunca um por membro (spec §3.2)."""
+    um resultado, um comentário — nunca um por membro (spec §3.2).
+
+    `resultado` restrito por `etapa` (pedido explícito do usuário,
+    2026-09-23): o TCC I só tem "Aprovado"/"Reprovado" (nunca "com
+    ressalvas" — sem checklist de correção nenhum, a ata sai na hora dos
+    dois); o TCC II mantém as três opções. `apps.bancas.services.
+    registrar_resultado`/`_valores_de_resultado_permitidos` repetem esta
+    MESMA regra no servidor (valores, não este `choices` com rótulo) —
+    `choices` do formulário não é trava contra um POST forjado."""
 
     nota = forms.DecimalField(
         label="Nota",
@@ -114,6 +122,7 @@ class FormularioResultadoBanca(MisturaAcessibilidadeFormulario, forms.Form):
     resultado = forms.ChoiceField(
         label="Resultado",
         choices=[
+            (Projeto.APROVADO, "Aprovado"),
             (Projeto.APROVADO_COM_RESSALVAS, "Aprovado com ressalvas"),
             (Projeto.REPROVADO, "Reprovado"),
         ],
@@ -124,6 +133,14 @@ class FormularioResultadoBanca(MisturaAcessibilidadeFormulario, forms.Form):
         required=False,
         widget=forms.Textarea(attrs={"class": "textarea w-full"}),
     )
+
+    def __init__(self, *args, etapa=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if etapa == Projeto.TCC_I:
+            self.fields["resultado"].choices = [
+                (Projeto.APROVADO, "Aprovado"),
+                (Projeto.REPROVADO, "Reprovado"),
+            ]
 
 
 class FormularioItemCorrecao(MisturaAcessibilidadeFormulario, forms.Form):

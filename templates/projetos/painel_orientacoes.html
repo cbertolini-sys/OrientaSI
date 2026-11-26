@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block titulo %} — Painel de orientações{% endblock %}
+{% block titulo %} · Painel de orientações{% endblock %}
 
 {% block conteudo %}
   <h1 class="font-display text-2xl font-bold text-primary">Painel de orientações</h1>
@@ -70,6 +70,20 @@
                           <span class="sr-only"> de {{ projeto.aluno.nome_completo }}</span>
                         </button>
                       </form>
+                      {% comment %}
+                        Achado do pedido do usuário (2026-09-23): a
+                        coordenação também acompanha a linha do tempo, só
+                        que sem nenhum botão de ação lá dentro
+                        (`pode_ver_linha_do_tempo` dá acesso por papel, mas
+                        nenhuma ação de `apps.bancas`/`apps.projetos` checa
+                        `is_coordenador` — só posse de orientador/aluno).
+                      {% endcomment %}
+                      <div class="mt-2">
+                        <a href="{% url 'projetos:linha_do_tempo' projeto.pk %}" class="btn btn-outline btn-sm">
+                          Ver linha do tempo
+                          <span class="sr-only"> de {{ projeto.aluno.nome_completo }}</span>
+                        </a>
+                      </div>
                     </li>
                   {% endwith %}
                 {% endfor %}
@@ -92,11 +106,11 @@
                   {{ limite.professor.usuario.nome_completo }}
                 </p>
                 <p class="text-sm text-base-content/70">
-                  {{ limite.get_etapa_display }} ({{ limite.ano }}/{{ limite.periodo }}) — limite
+                  {{ limite.get_etapa_display }} ({{ limite.ano }}/{{ limite.periodo }}), limite
                   {{ limite.limite }}
                 </p>
                 <p class="text-sm text-base-content/70">
-                  Justificativa: {{ limite.justificativa }} — concedido por
+                  Justificativa: {{ limite.justificativa }}. Concedido por
                   {{ limite.autorizado_por.nome_completo }}.
                 </p>
               </div>
@@ -121,7 +135,7 @@
                   <p>
                     Confirma revogar o limite de <strong>{{ limite.professor.usuario.nome_completo }}</strong>
                     em {{ limite.get_etapa_display }} ({{ limite.ano }}/{{ limite.periodo }})? Isto NÃO
-                    desfaz orientações já aceitas sob este limite — só trava o próximo aceite acima do
+                    desfaz orientações já aceitas sob este limite, só trava o próximo aceite acima do
                     teto padrão de {{ limite_padrao }}. Para cancelar, clique de novo em "Revogar".
                   </p>
                   <form method="post" action="{% url 'projetos:revogar_limite' limite.pk %}" class="mt-3">

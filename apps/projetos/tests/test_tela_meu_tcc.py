@@ -259,3 +259,75 @@ def test_meu_tcc_recusa_reenvio_tcc_ii_fora_dos_status_permitidos_sem_500(client
     )
     assert resposta.status_code == 200
     assert "não é possível enviar ou reenviar" in resposta.content.decode()
+
+
+@pytest.mark.django_db
+def test_meu_tcc_esconde_formulario_quando_tema_do_tcc_ii_nao_confirmado(client):
+    """Pedido explícito do usuário (2026-09-23): o TCC II nasce com o tema
+    copiado em silêncio (`criar_tcc_ii_automatico`) — o aluno não pode
+    enviar enquanto o orientador não confirmar, e a tela não deve nem
+    oferecer o formulário nesse estado (`services.enviar_submissao` já
+    recusaria no servidor, mas mostrar um formulário fadado a falhar é
+    pior UX)."""
+    aluno_usuario = Usuario.objects.create_user(
+        email="aluno.meutccii.temapendente@ufsm.br",
+        password="x",
+        nome_completo="Aluno Meu TCC II Tema Pendente",
+        papel=Usuario.ALUNO,
+        cpf=_cpf_valido(950000040),
+    )
+    PerfilAluno.objects.create(usuario=aluno_usuario, matricula="2026MTC0040")
+    professor_usuario = Usuario.objects.create_user(
+        email="professor.meutccii.temapendente@ufsm.br",
+        password="x",
+        nome_completo="Professor Meu TCC II Tema Pendente",
+        cpf=_cpf_valido(950000041),
+    )
+    PerfilProfessor.objects.create(usuario=professor_usuario, siape="9500041")
+    Projeto.objects.create(
+        aluno=aluno_usuario,
+        orientador=professor_usuario,
+        etapa=Projeto.TCC_II,
+        status=Projeto.EM_ANDAMENTO,
+        tema_confirmado=False,
+        ano=2026,
+        periodo=2,
+    )
+
+    client.force_login(aluno_usuario)
+    resposta = client.get(reverse("projetos:meu_tcc"))
+    conteudo = resposta.content.decode()
+    assert "ainda não confirmou o tema" in conteudo
+    assert 'enctype="multipart/form-data"' not in conteudo
+
+
+@pytest.mark.django_db
+def test_meu_tcc_mostra_comentario_de_ajuste_pedido_pelo_orientador(
+    client, aluno, professor, projeto
+):
+    from apps.projetos.models import Submissao
+
+    Submissao.objects.create(
+        projeto=projeto,
+        pdf=_arquivo("v1.pdf"),
+        editavel=_arquivo("v1.docx"),
+        comentario_revisao="Falta a metodologia no capítulo 3.",
+    )
+    client.force_login(aluno)
+    resposta = client.get(reverse("projetos:meu_tcc"))
+    assert "Falta a metodologia no capítulo 3." in resposta.content.decode()
+
+
+@pytest.mark.django_db
+def test_meu_tcc_mostra_badge_de_aprovada_pelo_orientador(client, aluno, professor, projeto):
+    from apps.projetos.models import Submissao
+
+    Submissao.objects.create(
+        projeto=projeto,
+        pdf=_arquivo("v1.pdf"),
+        editavel=_arquivo("v1.docx"),
+        aprovada_pelo_orientador=True,
+    )
+    client.force_login(aluno)
+    resposta = client.get(reverse("projetos:meu_tcc"))
+    assert "Aprovada pelo orientador" in resposta.content.decode()

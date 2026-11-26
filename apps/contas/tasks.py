@@ -26,7 +26,7 @@ def enviar_convite(self, convite_id, token):
     )
     try:
         send_mail(
-            subject="OrientaSI — convite de cadastro",
+            subject="OrientaSI: convite de cadastro",
             message=corpo,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[convite.email],

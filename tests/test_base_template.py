@@ -19,7 +19,7 @@ def test_inicio_responde_com_marcos_semanticos(client):
 @pytest.mark.django_db
 def test_inicio_sobrescreve_o_titulo_do_bloco(client):
     html = client.get("/").content.decode()
-    assert "<title>OrientaSI — Início</title>" in html
+    assert "<title>OrientaSI · Início</title>" in html
 
 
 @pytest.mark.django_db

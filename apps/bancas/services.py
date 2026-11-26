@@ -18,7 +18,7 @@ def _valida_membros(membros, orientador):
     professores = [m["professor"] for m in membros if "professor" in m]
     for professor in professores:
         if professor.usuario_id == orientador.id:
-            raise ValidationError("O orientador já participa da banca — não é um dos dois membros.")
+            raise ValidationError("O orientador já participa da banca, não é um dos dois membros.")
     if len(professores) != len({p.pk for p in professores}):
         raise ValidationError("Os dois membros professores precisam ser diferentes.")
 
@@ -56,7 +56,14 @@ def agendar_banca(projeto, data_hora, local, membros, por):
     if projeto.status != Projeto.EM_ANDAMENTO:
         raise ValidationError("Só é possível agendar banca com o projeto em andamento.")
     if not hasattr(projeto, "submissao"):
-        raise ValidationError("O aluno ainda não enviou o trabalho — não há o que avaliar.")
+        raise ValidationError("O aluno ainda não enviou o trabalho, não há o que avaliar.")
+    # Pedido explícito do usuário (2026-09-23): o orientador precisa
+    # revisar e aprovar a versão ATUAL do trabalho antes de agendar a
+    # banca (`apps.projetos.services.revisar_submissao`) — sem isso, o
+    # aluno podia enviar qualquer coisa e o professor agendava a banca
+    # sem nunca ter olhado o conteúdo.
+    if not projeto.submissao.aprovada_pelo_orientador:
+        raise ValidationError("Aprove a versão atual do trabalho antes de agendar a banca.")
 
     _valida_membros(membros, projeto.orientador)
 
@@ -139,7 +146,7 @@ def cancelar_banca(banca, por):
         raise ValidationError("Só é possível cancelar uma banca ainda agendada.")
     if banca.projeto.status != Projeto.AGUARDANDO_DEFESA:
         raise ValidationError(
-            "O projeto desta banca não está aguardando defesa — não há o que reverter."
+            "O projeto desta banca não está aguardando defesa, não há o que reverter."
         )
 
     banca.status = Banca.CANCELADA
@@ -147,6 +154,18 @@ def cancelar_banca(banca, por):
 
     banca.projeto.status = Projeto.EM_ANDAMENTO
     banca.projeto.save(update_fields=["status"])
+
+
+def _valores_de_resultado_permitidos(etapa):
+    """Compartilhada por `registrar_resultado` e `FormularioResultadoBanca`
+    (pedido explícito do usuário, 2026-09-23): o TCC I só tem
+    `Aprovado`/`Reprovado` — sem "com ressalvas", porque não há etapa de
+    correção nenhuma pro TCC I (a ata sai na hora, nos dois casos). O TCC
+    II mantém as três opções; só "com ressalvas" abre o checklist de
+    correção em `apps.projetos.services.aprovar_projeto`."""
+    if etapa == Projeto.TCC_I:
+        return {Projeto.APROVADO, Projeto.REPROVADO}
+    return {Projeto.APROVADO, Projeto.APROVADO_COM_RESSALVAS, Projeto.REPROVADO}
 
 
 @transaction.atomic
@@ -161,7 +180,18 @@ def registrar_resultado(banca, nota, resultado, comentario, por):
     fora do formulário (só o formulário restringia os dois valores possíveis)
     conseguia jogar o projeto em qualquer string de até 22 caracteres; (2) o
     `Projeto` precisa estar mesmo em `AGUARDANDO_DEFESA` — antes a função só
-    confiava em `banca.status == AGENDADA` como proxy do status do projeto."""
+    confiava em `banca.status == AGENDADA` como proxy do status do projeto.
+
+    **Acréscimo posterior, pedido explícito do usuário (2026-09-23) —
+    geração automática da ata:** o TCC I não passa por nenhuma confirmação
+    do orientador depois da banca — `Aprovado` ou `Reprovado`, os dois
+    geram a `Ata` NA HORA, aqui dentro, usando a própria nota/comentário
+    que acabaram de ser registrados. O TCC II só faz o mesmo quando o
+    resultado é `Reprovado` (reprovar não abre correção nenhuma, em
+    nenhuma etapa); `Aprovado` e `Aprovado com Ressalvas` no TCC II
+    continuam esperando `apps.projetos.services.aprovar_projeto` (nota
+    final/parecer, e só no caso "com ressalvas", o checklist de correção)
+    antes da ata."""
     if not permissions.pode_registrar_resultado_banca(por, banca):
         raise PermissionDenied("Somente o orientador do projeto registra o resultado.")
     if banca.status != Banca.AGENDADA:
@@ -169,8 +199,7 @@ def registrar_resultado(banca, nota, resultado, comentario, por):
     if banca.projeto.status != Projeto.AGUARDANDO_DEFESA:
         raise ValidationError("Este projeto não está aguardando defesa.")
 
-    valores_permitidos = {valor for valor, _ in Banca._meta.get_field("resultado").choices}
-    if resultado not in valores_permitidos:
+    if resultado not in _valores_de_resultado_permitidos(banca.projeto.etapa):
         raise ValidationError("Resultado inválido.")
 
     banca.nota = nota
@@ -181,6 +210,11 @@ def registrar_resultado(banca, nota, resultado, comentario, por):
 
     banca.projeto.status = resultado
     banca.projeto.save(update_fields=["status"])
+
+    if banca.projeto.etapa == Projeto.TCC_I or resultado == Projeto.REPROVADO:
+        from apps.documentos.services import gerar_ata
+
+        gerar_ata(banca.projeto)
 
     return banca
 

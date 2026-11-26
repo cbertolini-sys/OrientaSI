@@ -52,7 +52,10 @@ def banca_agendada(db, orientador):
         periodo=1,
     )
     Submissao.objects.create(
-        projeto=projeto, pdf="submissoes/v1.pdf", editavel="submissoes/v1.docx"
+        projeto=projeto,
+        pdf="submissoes/v1.pdf",
+        editavel="submissoes/v1.docx",
+        aprovada_pelo_orientador=True,
     )
     membro1 = _professor(3, "Membro Resultado Um")
     membro2 = _professor(4, "Membro Resultado Dois")
@@ -66,19 +69,39 @@ def banca_agendada(db, orientador):
 
 
 @pytest.mark.django_db
-def test_registrar_resultado_aprovado_com_ressalvas(banca_agendada, orientador):
+def test_registrar_resultado_aprovado(banca_agendada, orientador):
+    """TCC I só tem "Aprovado"/"Reprovado" (pedido explícito do usuário,
+    2026-09-23) — nunca "com ressalvas". Ver os testes na seção "Geração
+    automática da ata", mais abaixo neste arquivo, para a ata que
+    acompanha este resultado."""
     services.registrar_resultado(
         banca_agendada,
         nota=8.5,
-        resultado=Projeto.APROVADO_COM_RESSALVAS,
-        comentario="Boa apresentação, ajustar a conclusão.",
+        resultado=Projeto.APROVADO,
+        comentario="Boa apresentação.",
         por=orientador.usuario,
     )
     banca_agendada.refresh_from_db()
     assert banca_agendada.status == Banca.REALIZADA
     assert str(banca_agendada.nota) == "8.5"
     banca_agendada.projeto.refresh_from_db()
-    assert banca_agendada.projeto.status == Projeto.APROVADO_COM_RESSALVAS
+    assert banca_agendada.projeto.status == Projeto.APROVADO
+
+
+@pytest.mark.django_db
+def test_registrar_resultado_recusa_com_ressalvas_para_tcc_i(banca_agendada, orientador):
+    """Pedido explícito do usuário (2026-09-23): o TCC I não tem etapa de
+    correção nenhuma — "Aprovado com Ressalvas" é exclusivo do TCC II."""
+    with pytest.raises(ValidationError):
+        services.registrar_resultado(
+            banca_agendada,
+            nota=8.5,
+            resultado=Projeto.APROVADO_COM_RESSALVAS,
+            comentario="Ajustar a conclusão.",
+            por=orientador.usuario,
+        )
+    banca_agendada.projeto.refresh_from_db()
+    assert banca_agendada.projeto.status == Projeto.AGUARDANDO_DEFESA
 
 
 @pytest.mark.django_db
@@ -157,7 +180,7 @@ def test_registrar_resultado_recusa_duas_vezes(banca_agendada, orientador):
     services.registrar_resultado(
         banca_agendada,
         nota=8.0,
-        resultado=Projeto.APROVADO_COM_RESSALVAS,
+        resultado=Projeto.APROVADO,
         comentario="Ok.",
         por=orientador.usuario,
     )
@@ -165,7 +188,159 @@ def test_registrar_resultado_recusa_duas_vezes(banca_agendada, orientador):
         services.registrar_resultado(
             banca_agendada,
             nota=9.0,
-            resultado=Projeto.APROVADO_COM_RESSALVAS,
+            resultado=Projeto.APROVADO,
             comentario="De novo.",
             por=orientador.usuario,
         )
+
+
+@pytest.fixture
+def banca_agendada_tcc_ii(db, orientador):
+    """Mesma fábrica de `banca_agendada`, mas TCC II — pra provar as três
+    opções de resultado (pedido explícito do usuário, 2026-09-23) e a ata
+    automática só em `Reprovado`, nunca em `Aprovado`/`Aprovado com
+    Ressalvas` (que esperam `apps.projetos.services.aprovar_projeto`)."""
+    aluno = Usuario.objects.create_user(
+        email="aluno.resultado.tccii@ufsm.br",
+        password="x",
+        nome_completo="Aluno Resultado TCC II",
+        papel=Usuario.ALUNO,
+        cpf=_cpf(6),
+    )
+    PerfilAluno.objects.create(usuario=aluno, matricula="2026RESULT02")
+    projeto = Projeto.objects.create(
+        aluno=aluno,
+        orientador=orientador.usuario,
+        etapa=Projeto.TCC_II,
+        status=Projeto.EM_ANDAMENTO,
+        ano=2026,
+        periodo=1,
+    )
+    Submissao.objects.create(
+        projeto=projeto,
+        pdf="submissoes/tccii-v1.pdf",
+        editavel="submissoes/tccii-v1.docx",
+        aprovada_pelo_orientador=True,
+    )
+    membro1 = _professor(7, "Membro Resultado TCC II Um")
+    membro2 = _professor(8, "Membro Resultado TCC II Dois")
+    return services.agendar_banca(
+        projeto,
+        data_hora=timezone.now(),
+        local="Sala 2",
+        membros=[{"professor": membro1}, {"professor": membro2}],
+        por=orientador.usuario,
+    )
+
+
+@pytest.mark.django_db
+def test_registrar_resultado_tcc_ii_aceita_com_ressalvas(banca_agendada_tcc_ii, orientador):
+    services.registrar_resultado(
+        banca_agendada_tcc_ii,
+        nota=7.0,
+        resultado=Projeto.APROVADO_COM_RESSALVAS,
+        comentario="Ajustar a conclusão.",
+        por=orientador.usuario,
+    )
+    banca_agendada_tcc_ii.projeto.refresh_from_db()
+    assert banca_agendada_tcc_ii.projeto.status == Projeto.APROVADO_COM_RESSALVAS
+
+
+@pytest.mark.django_db
+def test_registrar_resultado_tcc_ii_aceita_aprovado_direto(banca_agendada_tcc_ii, orientador):
+    services.registrar_resultado(
+        banca_agendada_tcc_ii,
+        nota=9.0,
+        resultado=Projeto.APROVADO,
+        comentario="Excelente trabalho.",
+        por=orientador.usuario,
+    )
+    banca_agendada_tcc_ii.projeto.refresh_from_db()
+    assert banca_agendada_tcc_ii.projeto.status == Projeto.APROVADO
+
+
+# --- Geração automática da ata (pedido explícito do usuário, 2026-09-23) --
+
+
+@pytest.mark.django_db
+def test_registrar_resultado_tcc_i_aprovado_gera_ata_na_hora(banca_agendada, orientador):
+    """O TCC I nunca passa por confirmação do orientador: a ata sai dentro
+    de `registrar_resultado`, no mesmo passo."""
+    from apps.documentos.models import Ata
+
+    services.registrar_resultado(
+        banca_agendada,
+        nota=8.0,
+        resultado=Projeto.APROVADO,
+        comentario="Muito bom.",
+        por=orientador.usuario,
+    )
+    assert Ata.objects.filter(projeto=banca_agendada.projeto).exists()
+
+
+@pytest.mark.django_db
+def test_registrar_resultado_tcc_i_reprovado_gera_ata_na_hora(banca_agendada, orientador):
+    """Pedido explícito do usuário (2026-09-23): "Em ambos os casos
+    [aprovado ou reprovado] gera-se uma ata" para o TCC I."""
+    from apps.documentos.models import Ata
+
+    services.registrar_resultado(
+        banca_agendada,
+        nota=3.0,
+        resultado=Projeto.REPROVADO,
+        comentario="Não atendeu aos critérios.",
+        por=orientador.usuario,
+    )
+    assert Ata.objects.filter(projeto=banca_agendada.projeto).exists()
+
+
+@pytest.mark.django_db
+def test_registrar_resultado_tcc_ii_reprovado_gera_ata_na_hora(banca_agendada_tcc_ii, orientador):
+    """Reprovado se comporta igual nas duas etapas (pedido explícito do
+    usuário, 2026-09-23): ata na hora, sem confirmação nenhuma."""
+    from apps.documentos.models import Ata
+
+    services.registrar_resultado(
+        banca_agendada_tcc_ii,
+        nota=4.0,
+        resultado=Projeto.REPROVADO,
+        comentario="Não atendeu aos critérios.",
+        por=orientador.usuario,
+    )
+    assert Ata.objects.filter(projeto=banca_agendada_tcc_ii.projeto).exists()
+
+
+@pytest.mark.django_db
+def test_registrar_resultado_tcc_ii_aprovado_com_ressalvas_nao_gera_ata(
+    banca_agendada_tcc_ii, orientador
+):
+    """TCC II "com ressalvas" espera o checklist de correções e a
+    confirmação do orientador (`services.aprovar_projeto`) — nenhuma ata
+    ainda neste passo."""
+    from apps.documentos.models import Ata
+
+    services.registrar_resultado(
+        banca_agendada_tcc_ii,
+        nota=7.0,
+        resultado=Projeto.APROVADO_COM_RESSALVAS,
+        comentario="Ajustar a conclusão.",
+        por=orientador.usuario,
+    )
+    assert not Ata.objects.filter(projeto=banca_agendada_tcc_ii.projeto).exists()
+
+
+@pytest.mark.django_db
+def test_registrar_resultado_tcc_ii_aprovado_direto_nao_gera_ata(banca_agendada_tcc_ii, orientador):
+    """Pedido explícito do usuário (2026-09-23): "TCC II sempre passa por
+    confirmação" — mesmo aprovado direto (sem ressalvas), a ata só sai
+    depois de `services.aprovar_projeto`."""
+    from apps.documentos.models import Ata
+
+    services.registrar_resultado(
+        banca_agendada_tcc_ii,
+        nota=9.0,
+        resultado=Projeto.APROVADO,
+        comentario="Excelente trabalho.",
+        por=orientador.usuario,
+    )
+    assert not Ata.objects.filter(projeto=banca_agendada_tcc_ii.projeto).exists()

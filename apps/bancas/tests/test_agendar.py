@@ -57,7 +57,10 @@ def projeto_com_submissao(db, orientador):
         periodo=1,
     )
     Submissao.objects.create(
-        projeto=projeto, pdf="submissoes/v1.pdf", editavel="submissoes/v1.docx"
+        projeto=projeto,
+        pdf="submissoes/v1.pdf",
+        editavel="submissoes/v1.docx",
+        aprovada_pelo_orientador=True,
     )
     return projeto
 
@@ -124,6 +127,40 @@ def test_agendar_banca_recusa_sem_submissao(orientador, dois_professores):
         status=Projeto.EM_ANDAMENTO,
         ano=2026,
         periodo=1,
+    )
+    with pytest.raises(ValidationError):
+        services.agendar_banca(
+            projeto,
+            data_hora=timezone.now(),
+            local="Sala 12",
+            membros=[{"professor": dois_professores[0]}, {"professor": dois_professores[1]}],
+            por=orientador.usuario,
+        )
+
+
+@pytest.mark.django_db
+def test_agendar_banca_recusa_submissao_nao_revisada(orientador, dois_professores):
+    """Pedido explícito do usuário (2026-09-23): o orientador precisa
+    aprovar a versão ATUAL do trabalho (`services.revisar_submissao`) antes
+    de poder agendar a banca."""
+    aluno = Usuario.objects.create_user(
+        email="aluno.naorevisada@ufsm.br",
+        password="x",
+        nome_completo="Aluno Não Revisada",
+        papel=Usuario.ALUNO,
+        cpf=_cpf(8),
+    )
+    PerfilAluno.objects.create(usuario=aluno, matricula="2026NAOREV01")
+    projeto = Projeto.objects.create(
+        aluno=aluno,
+        orientador=orientador.usuario,
+        etapa=Projeto.TCC_I,
+        status=Projeto.EM_ANDAMENTO,
+        ano=2026,
+        periodo=1,
+    )
+    Submissao.objects.create(
+        projeto=projeto, pdf="submissoes/naorev.pdf", editavel="submissoes/naorev.docx"
     )
     with pytest.raises(ValidationError):
         services.agendar_banca(
@@ -305,6 +342,7 @@ def test_anexar_banca_ativa_sem_query_extra_por_projeto(orientador, dois_profess
             projeto=projeto,
             pdf=f"submissoes/{indice}.pdf",
             editavel=f"submissoes/{indice}.docx",
+            aprovada_pelo_orientador=True,
         )
         services.agendar_banca(
             projeto,

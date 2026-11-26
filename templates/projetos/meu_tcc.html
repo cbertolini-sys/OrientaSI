@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block titulo %} — Meu TCC{% endblock %}
+{% block titulo %} · Meu TCC{% endblock %}
 
 {% block conteudo %}
   <article class="mx-auto max-w-xl rounded-box bg-base-100 p-6 shadow-sm">
@@ -14,37 +14,66 @@
     {% else %}
       <p class="mt-2">
         Orientador: {{ projeto.orientador.nome_completo }}
-        {% if projeto.tema %} — tema "{{ projeto.tema.titulo }}"{% endif %}
+        {% if projeto.tema %}, tema "{{ projeto.tema.titulo }}"{% endif %}
+      </p>
+      <p class="mt-1">
+        <a href="{% url 'projetos:linha_do_tempo' projeto.pk %}" class="link">Ver minha linha do tempo</a>
       </p>
 
-      {% if submissao_atual %}
-        <p class="mt-2 text-sm text-base-content/80">
-          Você já enviou a versão {{ submissao_atual.versao }}. Reenviar abaixo
-          substitui esta entrega.
+      {% if projeto.etapa == "TCC_II" and not projeto.tema_confirmado %}
+        {% comment %}
+          Pedido explícito do usuário (2026-09-23): o TCC II nasce com o
+          tema copiado do TCC I em silêncio — o formulário de envio fica
+          escondido (não só recusado no servidor) enquanto o orientador
+          não confirmar, pra não mostrar ao aluno uma ação que ia falhar.
+        {% endcomment %}
+        <p class="mt-4 text-base-content/80">
+          Seu orientador ainda não confirmou o tema do TCC II. Assim que confirmar, esta tela
+          mostrará o envio do trabalho.
         </p>
-      {% endif %}
-
-      <form method="post" enctype="multipart/form-data" class="mt-6 space-y-4" novalidate>
-        {% csrf_token %}
-
-        {% if formulario.non_field_errors %}
-          <div id="resumo-erros" role="alert" tabindex="-1" autofocus class="alert alert-error">
-            {% for erro in formulario.non_field_errors %}<p>{{ erro }}</p>{% endfor %}
-          </div>
-        {% elif formulario.errors %}
-          <div id="resumo-erros" role="alert" tabindex="-1" autofocus class="alert alert-error">
-            <p>Corrija os campos indicados abaixo antes de continuar.</p>
-          </div>
+      {% else %}
+        {% if submissao_atual %}
+          <p class="mt-2 text-sm text-base-content/80">
+            Você já enviou a versão {{ submissao_atual.versao }}. Reenviar abaixo
+            substitui esta entrega.
+          </p>
+          {% if submissao_atual.aprovada_pelo_orientador %}
+            <p class="mt-1 text-sm">
+              <span class="badge badge-success badge-sm">Aprovada pelo orientador</span>
+            </p>
+          {% elif submissao_atual.comentario_revisao %}
+            <div role="alert" class="mt-2 alert alert-warning">
+              <p><strong>Seu orientador pediu um ajuste:</strong> {{ submissao_atual.comentario_revisao }}</p>
+            </div>
+          {% else %}
+            <p class="mt-1 text-sm">
+              <span class="badge badge-neutral badge-sm">Aguardando revisão do orientador</span>
+            </p>
+          {% endif %}
         {% endif %}
 
-        {% for campo in formulario %}
-          {% include "contas/_campo.html" with campo=campo %}
-        {% endfor %}
+        <form method="post" enctype="multipart/form-data" class="mt-6 space-y-4" novalidate>
+          {% csrf_token %}
 
-        <button type="submit" class="btn btn-primary w-full">
-          {% if submissao_atual %}Reenviar{% else %}Enviar{% endif %}
-        </button>
-      </form>
+          {% if formulario.non_field_errors %}
+            <div id="resumo-erros" role="alert" tabindex="-1" autofocus class="alert alert-error">
+              {% for erro in formulario.non_field_errors %}<p>{{ erro }}</p>{% endfor %}
+            </div>
+          {% elif formulario.errors %}
+            <div id="resumo-erros" role="alert" tabindex="-1" autofocus class="alert alert-error">
+              <p>Corrija os campos indicados abaixo antes de continuar.</p>
+            </div>
+          {% endif %}
+
+          {% for campo in formulario %}
+            {% include "contas/_campo.html" with campo=campo %}
+          {% endfor %}
+
+          <button type="submit" class="btn btn-primary w-full">
+            {% if submissao_atual %}Reenviar{% else %}Enviar{% endif %}
+          </button>
+        </form>
+      {% endif %}
 
       {% if projeto.etapa == "TCC_II" %}
         {% if itens_correcao_pendentes %}

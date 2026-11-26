@@ -6,4 +6,4 @@ Seu orientador registrou um novo item de correção no seu TCC II:
 
 Entre no sistema para ver todos os itens pendentes: {{ link }}
 
-OrientaSI — Sistema de Gestão de TCC
+OrientaSI, Sistema de Gestão de TCC

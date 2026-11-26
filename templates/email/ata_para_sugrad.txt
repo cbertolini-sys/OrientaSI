@@ -7,4 +7,4 @@ Número da ata: {{ ata.numero }}
 
 Entre no sistema para baixar o PDF e decidir: {{ link }}
 
-OrientaSI — Sistema de Gestão de TCC
+OrientaSI, Sistema de Gestão de TCC

@@ -75,7 +75,7 @@ class FormularioEdicaoUsuario(UserChangeForm):
         ):
             raise ValidationError(
                 f"{self.instance.nome_completo} é o último coordenador ativo do "
-                "sistema — nomeie outro coordenador antes de desativar esta conta."
+                "sistema. Nomeie outro coordenador antes de desativar esta conta."
             )
         return limpos
 

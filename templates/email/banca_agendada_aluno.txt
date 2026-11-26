@@ -7,4 +7,4 @@ Local: {{ banca.local }}
 
 Entre no sistema para mais detalhes: {{ link }}
 
-OrientaSI — Sistema de Gestão de TCC
+OrientaSI, Sistema de Gestão de TCC

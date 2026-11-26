@@ -148,6 +148,15 @@ def test_criar_tcc_ii_automatico_copia_tema(projeto_tcc_i):
 
 
 @pytest.mark.django_db
+def test_criar_tcc_ii_automatico_nasce_com_tema_nao_confirmado(projeto_tcc_i):
+    """Pedido explícito do usuário (2026-09-23): o tema copiado do TCC I é
+    silencioso, não uma escolha nova do orientador — o TCC II nasce
+    travado (`tema_confirmado=False`) até `confirmar_tema_tcc_ii` liberar."""
+    tcc_ii = services.criar_tcc_ii_automatico(projeto_tcc_i)
+    assert tcc_ii.tema_confirmado is False
+
+
+@pytest.mark.django_db
 def test_criar_tcc_ii_automatico_nao_checa_limite_de_vagas(projeto_tcc_i):
     """Mutação obrigatória (spec §3.1): este teste prova a AUSÊNCIA da
     checagem de vaga. Cria 3 outros TCC_II EM_ANDAMENTO para o mesmo
@@ -638,7 +647,10 @@ def test_aprovar_projeto_tcc_ii_recusa_com_item_pendente(projeto_tcc_ii_com_ress
     )
     with pytest.raises(ValidationError):
         services.aprovar_projeto(
-            projeto_tcc_ii_com_ressalvas, por=projeto_tcc_ii_com_ressalvas.orientador
+            projeto_tcc_ii_com_ressalvas,
+            por=projeto_tcc_ii_com_ressalvas.orientador,
+            nota=8.0,
+            parecer="Aprovado.",
         )
 
 
@@ -652,7 +664,10 @@ def test_aprovar_projeto_tcc_ii_recusa_sem_termo(projeto_tcc_ii_com_ressalvas):
     bancas_services.concluir_item_correcao(item, por=projeto_tcc_ii_com_ressalvas.orientador)
     with pytest.raises(ValidationError):
         services.aprovar_projeto(
-            projeto_tcc_ii_com_ressalvas, por=projeto_tcc_ii_com_ressalvas.orientador
+            projeto_tcc_ii_com_ressalvas,
+            por=projeto_tcc_ii_com_ressalvas.orientador,
+            nota=8.0,
+            parecer="Aprovado.",
         )
 
 
@@ -669,7 +684,10 @@ def test_aprovar_projeto_tcc_ii_aprova_com_tudo_pronto(projeto_tcc_ii_com_ressal
     )
     _envia_versao_revisada(projeto_tcc_ii_com_ressalvas)
     services.aprovar_projeto(
-        projeto_tcc_ii_com_ressalvas, por=projeto_tcc_ii_com_ressalvas.orientador
+        projeto_tcc_ii_com_ressalvas,
+        por=projeto_tcc_ii_com_ressalvas.orientador,
+        nota=8.0,
+        parecer="Aprovado.",
     )
     projeto_tcc_ii_com_ressalvas.refresh_from_db()
     assert projeto_tcc_ii_com_ressalvas.status == Projeto.APROVADO
@@ -690,7 +708,10 @@ def test_aprovar_projeto_tcc_ii_recusa_sem_versao_revisada(projeto_tcc_ii_com_re
     )
     with pytest.raises(ValidationError):
         services.aprovar_projeto(
-            projeto_tcc_ii_com_ressalvas, por=projeto_tcc_ii_com_ressalvas.orientador
+            projeto_tcc_ii_com_ressalvas,
+            por=projeto_tcc_ii_com_ressalvas.orientador,
+            nota=8.0,
+            parecer="Aprovado.",
         )
     projeto_tcc_ii_com_ressalvas.refresh_from_db()
     assert projeto_tcc_ii_com_ressalvas.status == Projeto.APROVADO_COM_RESSALVAS
@@ -715,7 +736,7 @@ def test_aprovar_projeto_tcc_ii_recusa_submissao_anterior_a_banca(projeto_tcc_ii
     bancas_services.concluir_item_correcao(item, por=projeto.orientador)
     services.assinar_termo_publicacao(projeto, por=projeto.aluno)
     with pytest.raises(ValidationError):
-        services.aprovar_projeto(projeto, por=projeto.orientador)
+        services.aprovar_projeto(projeto, por=projeto.orientador, nota=8.0, parecer="Aprovado.")
     projeto.refresh_from_db()
     assert projeto.status == Projeto.APROVADO_COM_RESSALVAS
 
@@ -731,8 +752,14 @@ def test_aprovar_projeto_view_com_item_pendente_nao_da_500(client, projeto_tcc_i
         projeto_tcc_ii_com_ressalvas, por=projeto_tcc_ii_com_ressalvas.aluno
     )
     client.force_login(projeto_tcc_ii_com_ressalvas.orientador)
-    resposta = client.post(f"/orientacoes/{projeto_tcc_ii_com_ressalvas.pk}/aprovar/")
-    assert resposta.status_code == 302
+    resposta = client.post(
+        f"/orientacoes/{projeto_tcc_ii_com_ressalvas.pk}/aprovar/",
+        {"nota": "8.0", "parecer": "Aprovado."},
+    )
+    # Formulário válido, mas o serviço recusa (item pendente): a view
+    # re-renderiza com o erro em vez de redirecionar (200, não 302) — o
+    # que a suíte original media era só "não vaza 500", que continua valendo.
+    assert resposta.status_code == 200
     projeto_tcc_ii_com_ressalvas.refresh_from_db()
     assert projeto_tcc_ii_com_ressalvas.status == Projeto.APROVADO_COM_RESSALVAS
 

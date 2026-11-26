@@ -3,7 +3,17 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import BooleanField, Count, ExpressionWrapper, F, OuterRef, Q, Subquery, Value
+from django.db.models import (
+    BooleanField,
+    Count,
+    ExpressionWrapper,
+    F,
+    OuterRef,
+    Prefetch,
+    Q,
+    Subquery,
+    Value,
+)
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -228,7 +238,7 @@ def criar_projeto_sob_limite(aluno, professor, tema, etapa):
         etapa_legivel = dict(Projeto.ETAPAS).get(etapa, etapa)
         raise ValidationError(
             f"{aluno.usuario.nome_completo} já tem uma orientação em andamento em "
-            f"{etapa_legivel} — não é possível abrir uma segunda."
+            f"{etapa_legivel}, não é possível abrir uma segunda."
         ) from None
 
 
@@ -559,6 +569,39 @@ def orientandos_atuais(professor):
     )
 
 
+def orientacoes_finalizadas(professor):
+    """Projetos `CONCLUÍDO` deste professor, mais recente primeiro — a
+    contraparte de `orientandos_atuais` (acima), fechando a LACUNA que a
+    docstring dela registra ("o spec não decide se um orientando
+    recém-concluído deveria continuar aparecendo... esta função também
+    não decide por ele"): pedido explícito do usuário (2026-09-23) por
+    uma tela própria pra quem já terminou.
+
+    Só `CONCLUIDO` conta como "finalizado" — `Reprovado`/`Cancelado` são
+    desfechos que encerram a orientação sem sucesso, não o que esta tela
+    promete (o nome já diz: orientações CONCLUÍDAS).
+
+    `Prefetch` de `atas__revisao` (não `ata_ativa` calculado na view, ao
+    contrário de `orientandos_atuais`/`painel_orientacoes`): esta lista
+    pode crescer bastante ao longo dos anos, e uma query por projeto pra
+    achar a ata mais recente (`N+1`) escalaria mal aqui — o `Prefetch`
+    ordenado faz uma query só pra todas as atas de todos os projetos da
+    página."""
+    from apps.documentos.models import Ata
+
+    return (
+        Projeto.objects.filter(orientador=professor.usuario, status=Projeto.CONCLUIDO)
+        .select_related("aluno", "tema")
+        .prefetch_related(
+            Prefetch(
+                "atas",
+                queryset=Ata.objects.select_related("revisao").order_by("-gerada_em"),
+            )
+        )
+        .order_by("-criado_em")
+    )
+
+
 def projeto_ativo_do_aluno(usuario, etapa):
     """`Projeto` de `usuario` em `etapa` que ainda não terminou —
     `Projeto.STATUS_TERMINAIS` fica de fora, mesma condição do
@@ -614,18 +657,72 @@ def enviar_submissao(projeto, por, pdf, editavel):
         status_permitidos.append(Projeto.APROVADO_COM_RESSALVAS)
     if projeto.status not in status_permitidos:
         raise ValidationError(
-            "Este projeto não está mais em andamento — não é possível enviar ou "
+            "Este projeto não está mais em andamento, não é possível enviar ou "
             "reenviar a submissão."
         )
+    # Pedido explícito do usuário (2026-09-23): o TCC II criado
+    # automaticamente nasce com o tema copiado do TCC I sem confirmação
+    # nenhuma (`Projeto.tema_confirmado=False`, só `criar_tcc_ii_automatico`
+    # grava isso) — o aluno não pode começar a trabalhar (nem enviar) num
+    # tema que o orientador ainda não confirmou.
+    if projeto.etapa == Projeto.TCC_II and not projeto.tema_confirmado:
+        raise ValidationError("O orientador ainda não confirmou o tema deste TCC II.")
 
     submissao, criada = Submissao.objects.get_or_create(
         projeto=projeto, defaults={"pdf": pdf, "editavel": editavel}
     )
     if not criada:
+        # Pedido explícito do usuário (2026-09-23): um reenvio é uma
+        # versão NOVA do trabalho — a aprovação do orientador (se havia)
+        # valia pra versão anterior, não pra esta. Sem resetar aqui,
+        # `agendar_banca` liberaria com base numa aprovação que nunca viu
+        # o conteúdo atual.
         submissao.pdf = pdf
         submissao.editavel = editavel
         submissao.versao += 1
-        submissao.save(update_fields=["pdf", "editavel", "versao", "atualizada_em"])
+        submissao.aprovada_pelo_orientador = False
+        submissao.comentario_revisao = ""
+        submissao.save(
+            update_fields=[
+                "pdf",
+                "editavel",
+                "versao",
+                "atualizada_em",
+                "aprovada_pelo_orientador",
+                "comentario_revisao",
+            ]
+        )
+    return submissao
+
+
+def revisar_submissao(projeto, por, aprovado, comentario=""):
+    """Orientador revisa a versão ATUAL da `Submissao` antes de poder
+    agendar a banca (pedido explícito do usuário, 2026-09-23) — aprova
+    (libera `agendar_banca`) ou pede ajuste (comentário obrigatório, o
+    aluno vê o motivo em Meu TCC e reenvia). Sem histórico de rodadas —
+    mesmo padrão de `RevisaoSUGRAD`/`TermoPublicacao`: esta é a única
+    linha da revisão, e um reenvio novo a reseta pra "não aprovada"
+    (`enviar_submissao` cuida disso), forçando uma revisão nova a cada
+    versão do trabalho."""
+    if not permissions.pode_revisar_submissao(por, projeto):
+        raise PermissionDenied("Somente o orientador do projeto revisa a submissão.")
+    if projeto.status != Projeto.EM_ANDAMENTO:
+        raise ValidationError("Só é possível revisar o trabalho com o projeto em andamento.")
+    if not hasattr(projeto, "submissao"):
+        raise ValidationError("O aluno ainda não enviou o trabalho.")
+    if not aprovado and not comentario.strip():
+        raise ValidationError("Escreva um comentário explicando o que precisa ser ajustado.")
+
+    submissao = projeto.submissao
+    submissao.aprovada_pelo_orientador = aprovado
+    submissao.comentario_revisao = "" if aprovado else comentario.strip()
+    submissao.save(update_fields=["aprovada_pelo_orientador", "comentario_revisao"])
+
+    if not aprovado:
+        from apps.projetos.tasks import enviar_pedido_de_ajuste
+
+        transaction.on_commit(lambda: enviar_pedido_de_ajuste.delay(projeto.pk))
+
     return submissao
 
 
@@ -1189,7 +1286,7 @@ def conceder_limite(professor, etapa, limite, justificativa, por):
     )
     if limite <= LIMITE_PADRAO_VAGAS:
         raise ValidationError(
-            f"O limite precisa ser maior que {LIMITE_PADRAO_VAGAS} — esse já é o teto padrão "
+            f"O limite precisa ser maior que {LIMITE_PADRAO_VAGAS}: esse já é o teto padrão "
             f"que vale para todo professor; conceder {limite} não muda nada."
         )
     if not justificativa or not justificativa.strip():
@@ -1253,7 +1350,7 @@ def revogar_limite(limite, por):
 
 def _erro_de_conflito_de_estado():
     return ValidationError(
-        "Esta manifestação não está mais disponível para resposta — outra ação já a "
+        "Esta manifestação não está mais disponível para resposta: outra ação já a "
         "resolveu (aceite, recusa ou expiração), ou o aluno cancelou a candidatura."
     )
 
@@ -1454,13 +1551,34 @@ def cancelar_projeto(projeto, por):
 
 
 @transaction.atomic
-def aprovar_projeto(projeto, por):
-    """Confirma que o aluno corrigiu o que a banca pediu — fecha
-    `Aprovado com Ressalvas` → `Aprovado` (Bloco E, spec §3.1). Para o
-    TCC_I é uma confirmação simples do orientador, sem checklist — o
-    `inicio.pdf` só descreve checklist de correções e termo de publicação
-    para o TCC II (Bloco F), que ganha os três gates abaixo: checklist
-    concluído, termo assinado, e a versão final revisada de fato enviada.
+def aprovar_projeto(projeto, por, nota, parecer):
+    """Confirma a correção de um TCC II antes de gerar a ata (Bloco E/F,
+    acréscimo posterior pedido explícito do usuário, 2026-09-23) — exclusivo
+    do TCC II: o TCC I nunca passa por esta confirmação, a ata sai na hora,
+    dentro de `apps.bancas.services.registrar_resultado`, qualquer que seja
+    o resultado (Aprovado ou Reprovado — sem "com ressalvas" nenhum pro
+    TCC I).
+
+    Alcançável a partir de `Aprovado com Ressalvas` OU `Aprovado` (as duas
+    formas de o TCC II ter ido bem na banca — `apps.bancas.services.
+    registrar_resultado` grava as duas sem gerar ata sozinho, esperando por
+    esta função): os TRÊS gates abaixo (checklist concluído, termo assinado,
+    versão final revisada) só se aplicam quando a banca REALIZADA mais
+    recente registrou `Aprovado com Ressalvas` — um TCC II aprovado direto
+    não tem ressalva nenhuma para corrigir, só precisa da nota/parecer
+    finais antes da ata.
+
+    `nota`/`parecer` (pedido explícito do usuário, 2026-09-23): esta
+    confirmação SUBSTITUI a nota e o comentário registrados na banca
+    (`services.registrar_resultado`, Bloco D) — aquela é a reação da
+    banca NO MOMENTO da defesa, decidida coletivamente; esta é a nota e o
+    parecer FINAIS do orientador, escritos depois de conferir que o aluno
+    de fato corrigiu o que foi pedido (quando havia o que corrigir). Grava
+    direto em `Banca.nota`/`Banca.comentario` (a banca REALIZADA mais
+    recente) em vez de um campo próprio em `Projeto`: mantém uma fonte só
+    de nota/parecer por projeto — `gerar_ata` já lê esses dois campos da
+    banca, e não precisa saber que existem "duas notas" em momentos
+    diferentes.
 
     `@transaction.atomic` (achado C2/H8 da auditoria, 2026-09-22): antes,
     `projeto.status = APROVADO` era salvo e JÁ COMMITADO (autocommit, sem
@@ -1490,18 +1608,42 @@ def aprovar_projeto(projeto, por):
     transação relê `status` já como `APROVADO` (a primeira já comitou) e é
     recusada por `ValidationError`, antes de chegar perto de `gerar_ata` —
     mesmo padrão de `cancelar_candidatura`/`aceitar_opcao`, acima."""
+    from apps.bancas.models import Banca
+
     if not permissions.pode_aprovar_projeto(por, projeto):
         raise PermissionDenied("Somente o orientador do projeto pode aprová-lo.")
     projeto = Projeto.objects.select_for_update().get(pk=projeto.pk)
-    if projeto.status != Projeto.APROVADO_COM_RESSALVAS:
-        raise ValidationError("Só é possível aprovar um projeto aprovado com ressalvas.")
-    if projeto.etapa == Projeto.TCC_II:
+    if projeto.etapa != Projeto.TCC_II:
+        raise ValidationError(
+            "O TCC I não passa por confirmação: a ata é gerada automaticamente pelo "
+            "resultado da banca."
+        )
+    if projeto.status not in (Projeto.APROVADO_COM_RESSALVAS, Projeto.APROVADO):
+        raise ValidationError("Só é possível confirmar um projeto aprovado pela banca.")
+
+    # Banca REALIZADA mais recente — é nela que `nota`/`parecer` são
+    # gravados, e é o `resultado` dela (não `projeto.status`, que já pode
+    # ter sido setado direto para `APROVADO` por `registrar_resultado`) que
+    # diz se este TCC II passou por ressalvas de verdade.
+    banca_realizada = projeto.bancas.filter(status=Banca.REALIZADA).order_by("-data_hora").first()
+    if banca_realizada is None:
+        raise ValidationError("Não há banca realizada para registrar a nota final.")
+
+    # Termo de aceite de publicação: OBRIGATÓRIO pros dois caminhos do
+    # TCC II, com ou sem ressalvas (acréscimo posterior, pedido explícito
+    # do usuário, 2026-09-23, junto com `Projeto.APROVADO` direto) — é
+    # consentimento de publicação, não uma correção; sem ele, um TCC II
+    # aprovado direto concluiria sem nunca poder aparecer no catálogo
+    # público (`apps.publico.services.catalogo_publico` filtra por
+    # `termo_publicacao__isnull=False`).
+    if not hasattr(projeto, "termo_publicacao"):
+        raise ValidationError("O aluno ainda não assinou o termo de aceite de publicação.")
+
+    if banca_realizada.resultado == Projeto.APROVADO_COM_RESSALVAS:
         if projeto.itens_correcao.filter(concluido=False).exists():
             raise ValidationError(
-                "Ainda há itens de correção pendentes — conclua todos antes de aprovar."
+                "Ainda há itens de correção pendentes: conclua todos antes de aprovar."
             )
-        if not hasattr(projeto, "termo_publicacao"):
-            raise ValidationError("O aluno ainda não assinou o termo de aceite de publicação.")
 
         # Terceiro gate do TCC II (pedido do usuário, 2026-09-22): nem o
         # checklist nem o termo garantem que o aluno REALMENTE depositou a
@@ -1512,21 +1654,20 @@ def aprovar_projeto(projeto, por):
         # era o corrigido. Comparar contra a banca REALIZADA mais recente
         # (não contra `enviada_em`, que é a primeira submissão e nunca
         # muda) é o mesmo proxy de "aconteceu depois da defesa" já usado
-        # por `anexar_banca_ativa`.
-        from apps.bancas.models import Banca
-
-        banca_realizada = (
-            projeto.bancas.filter(status=Banca.REALIZADA).order_by("-data_hora").first()
-        )
+        # por `anexar_banca_ativa`. Exclusivo de "com ressalvas": um TCC II
+        # aprovado direto não tem correção nenhuma a depositar.
         submissao_revisada = (
             hasattr(projeto, "submissao")
-            and banca_realizada is not None
             and projeto.submissao.atualizada_em > banca_realizada.data_hora
         )
         if not submissao_revisada:
             raise ValidationError(
                 "O aluno ainda não enviou a versão final revisada, depois da banca."
             )
+
+    banca_realizada.nota = nota
+    banca_realizada.comentario = parecer
+    banca_realizada.save(update_fields=["nota", "comentario"])
 
     projeto.status = Projeto.APROVADO
     projeto.save(update_fields=["status"])
@@ -1566,6 +1707,12 @@ def criar_tcc_ii_automatico(projeto_tcc_i):
                 aluno=projeto_tcc_i.aluno,
                 orientador=projeto_tcc_i.orientador,
                 tema=projeto_tcc_i.tema,
+                # `False`: pedido explícito do usuário (2026-09-23) — o
+                # tema aqui é COPIADO em silêncio do TCC I, não uma
+                # escolha nova do orientador. `services.enviar_submissao`
+                # recusa o aluno enquanto isto continuar `False`; só
+                # `confirmar_tema_tcc_ii` (abaixo) grava `True`.
+                tema_confirmado=False,
                 coorientador=projeto_tcc_i.coorientador,
                 coorientador_externo=projeto_tcc_i.coorientador_externo,
                 etapa=Projeto.TCC_II,
@@ -1619,6 +1766,34 @@ def _garante_aluno_valido_para_orientacao_manual(aluno, professor):
         raise ValidationError(f"A conta de {aluno.usuario.nome_completo} está desativada.")
 
 
+def confirmar_tema_tcc_ii(projeto, tema, por):
+    """Orientador confirma (ou troca) o tema de um TCC II criado
+    automaticamente (`criar_tcc_ii_automatico`, `tema_confirmado=False`) —
+    pedido explícito do usuário (2026-09-23). `tema=None` é uma confirmação
+    válida (o orientador pode topar seguir sem tema específico, mesmo
+    vocabulário de "Sem tema específico" já usado na candidatura) — só
+    `projeto.tema_confirmado` decide se a confirmação já aconteceu, não se
+    `tema` é `None` ou não.
+
+    Passo OBRIGATÓRIO, não só uma tela de revisão: enquanto
+    `tema_confirmado` continuar `False`, `services.enviar_submissao`
+    recusa o aluno — o TCC II fica visível na linha do tempo, mas
+    travado, até o orientador agir."""
+    if not permissions.pode_confirmar_tema_tcc_ii(por, projeto):
+        raise PermissionDenied("Somente o orientador do projeto confirma o tema.")
+    if projeto.etapa != Projeto.TCC_II:
+        raise ValidationError("Confirmação de tema é exclusiva do TCC II.")
+    if projeto.tema_confirmado:
+        raise ValidationError("O tema deste projeto já foi confirmado.")
+    if tema is not None and tema.professor_id != por.perfil_professor.id:
+        raise PermissionDenied("Você só pode escolher um dos seus próprios temas.")
+
+    projeto.tema = tema
+    projeto.tema_confirmado = True
+    projeto.save(update_fields=["tema", "tema_confirmado"])
+    return projeto
+
+
 def criar_tcc_ii_manual(aluno, professor, tema, por):
     """Cria um TCC II do zero, sem TCC I anterior no sistema — comprova
     equivalência externa (Bloco F, spec §3.2). Casca fina sobre
@@ -1652,7 +1827,7 @@ def criar_tcc_ii_manual(aluno, professor, tema, por):
     _garante_aluno_valido_para_orientacao_manual(aluno, professor)
     if projeto_ativo_do_aluno(aluno.usuario, Projeto.TCC_I) is not None:
         raise ValidationError(
-            f"{aluno.usuario.nome_completo} já tem um TCC I em andamento — crie o TCC II "
+            f"{aluno.usuario.nome_completo} já tem um TCC I em andamento; crie o TCC II "
             "só depois que o TCC I chegar a um estado terminal."
         )
 
@@ -1747,12 +1922,46 @@ def assinar_termo_publicacao(projeto, por):
         raise PermissionDenied("Somente o aluno do projeto assina o termo.")
     if projeto.etapa != Projeto.TCC_II:
         raise ValidationError("O termo de aceite de publicação é exclusivo do TCC II.")
-    if projeto.status != Projeto.APROVADO_COM_RESSALVAS:
+    # `APROVADO` entrou ao lado de `APROVADO_COM_RESSALVAS` (acréscimo
+    # posterior, pedido explícito do usuário, 2026-09-23): um TCC II
+    # aprovado DIRETO na banca também precisa do termo antes de
+    # `aprovar_projeto` confirmar — ver o comentário lá sobre o termo
+    # continuar obrigatório mesmo sem ressalva nenhuma para corrigir.
+    if projeto.status not in (Projeto.APROVADO_COM_RESSALVAS, Projeto.APROVADO):
         raise ValidationError(
             "O termo de publicação só pode ser assinado depois da defesa, "
-            "enquanto o projeto aguarda as correções."
+            "enquanto o projeto aguarda a confirmação do orientador."
         )
     if hasattr(projeto, "termo_publicacao"):
         raise ValidationError("Este termo já foi assinado.")
 
     return TermoPublicacao.objects.create(projeto=projeto)
+
+
+def linha_do_tempo_do_aluno(projeto):
+    """Resolve o par (TCC I, TCC II) mais recente do aluno de `projeto`,
+    para a tela de acompanhamento compartilhada entre aluno, orientador e
+    coordenação (pedido explícito do usuário, 2026-09-23).
+
+    Por ALUNO + `etapa`, não por `Projeto.anterior`: o vínculo `anterior`
+    só é gravado por `criar_tcc_ii_automatico` — um TCC II criado por
+    `criar_tcc_ii_manual` (aluno sem TCC I no sistema) nasce com
+    `anterior=None`, e mesmo assim precisa aparecer aqui como TCC II sem
+    TCC I algum (`tcc_i` sai `None`). Igual raciocínio no sentido inverso:
+    um TCC I `Cancelado` sem TCC II nenhum ainda deve devolver `tcc_ii=None`,
+    não um `Projeto.DoesNotExist`.
+
+    "Mais recente" (`-criado_em`) cobre o caso de reinício: um TCC I
+    `Cancelado` seguido de um TCC I novo (fora do fluxo comum, mas não
+    proibido) mostra o mais recente, não um histórico dos dois."""
+    tcc_i = (
+        Projeto.objects.filter(aluno=projeto.aluno, etapa=Projeto.TCC_I)
+        .order_by("-criado_em")
+        .first()
+    )
+    tcc_ii = (
+        Projeto.objects.filter(aluno=projeto.aluno, etapa=Projeto.TCC_II)
+        .order_by("-criado_em")
+        .first()
+    )
+    return tcc_i, tcc_ii

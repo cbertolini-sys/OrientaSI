@@ -49,7 +49,10 @@ def cenario(db):
         periodo=1,
     )
     Submissao.objects.create(
-        projeto=projeto, pdf="submissoes/v1.pdf", editavel="submissoes/v1.docx"
+        projeto=projeto,
+        pdf="submissoes/v1.pdf",
+        editavel="submissoes/v1.docx",
+        aprovada_pelo_orientador=True,
     )
     membro1 = _professor(3, "Membro Tela Um")
     membro2 = _professor(4, "Membro Tela Dois")
@@ -142,7 +145,7 @@ def test_resultado_post_registra_e_redireciona(client, cenario):
     client.force_login(cenario["orientador"].usuario)
     resposta = client.post(
         f"/bancas/{banca.pk}/resultado/",
-        {"nota": "8.0", "resultado": Projeto.APROVADO_COM_RESSALVAS, "comentario": "Ok."},
+        {"nota": "8.0", "resultado": Projeto.APROVADO, "comentario": "Ok."},
     )
     assert resposta.status_code == 302
     banca.refresh_from_db()

@@ -1,15 +1,14 @@
-"""Testes de `/orientacoes/` mostrando as ações do Bloco E: Aprovar
-(Aprovado com Ressalvas), comentário+Reenviar (Aprovado, ata devolvida)."""
+"""Testes do link pro Painel SUGRAD em `templates/base.html`.
+
+As ações do Bloco E antes provadas aqui (Aprovar em Aprovado com
+Ressalvas, comentário+Reenviar em ata devolvida) migraram pra dentro da
+linha do tempo (pedido do usuário, 2026-09-23) — cobertura equivalente em
+`test_linha_do_tempo.py`."""
 
 import pytest
-from django.utils import timezone
 
-from apps.bancas.models import Banca
-from apps.comum.semestre import semestre_vigente
 from apps.contas.models import PerfilAluno, PerfilProfessor, Usuario
 from apps.contas.validators import _digito
-from apps.documentos import services as documentos_services
-from apps.projetos.models import Projeto
 
 
 def _cpf(indice):
@@ -39,61 +38,6 @@ def _aluno(indice, nome):
     )
     PerfilAluno.objects.create(usuario=usuario, matricula=f"2026ORIA{indice:03d}")
     return usuario
-
-
-@pytest.mark.django_db
-def test_orientacoes_mostra_aprovar_para_aprovado_com_ressalvas(client):
-    orientador = _professor(1, "Orientador Aprovar Link")
-    aluno = _aluno(2, "Aluno Aprovar Link")
-    ano, periodo = semestre_vigente()
-    projeto = Projeto.objects.create(
-        aluno=aluno,
-        orientador=orientador.usuario,
-        etapa=Projeto.TCC_I,
-        status=Projeto.APROVADO_COM_RESSALVAS,
-        ano=ano,
-        periodo=periodo,
-    )
-    client.force_login(orientador.usuario)
-    conteudo = client.get("/orientacoes/").content.decode()
-    assert f"/orientacoes/{projeto.pk}/aprovar/" in conteudo
-
-
-@pytest.mark.django_db
-def test_orientacoes_mostra_reenviar_para_ata_devolvida(client):
-    orientador = _professor(3, "Orientador Devolvida Link")
-    aluno = _aluno(4, "Aluno Devolvida Link")
-    ano, periodo = semestre_vigente()
-    projeto = Projeto.objects.create(
-        aluno=aluno,
-        orientador=orientador.usuario,
-        etapa=Projeto.TCC_I,
-        status=Projeto.APROVADO,
-        ano=ano,
-        periodo=periodo,
-    )
-    Banca.objects.create(
-        projeto=projeto,
-        data_hora=timezone.now(),
-        local="Sala 1",
-        status=Banca.REALIZADA,
-        nota=8.0,
-        resultado=Projeto.APROVADO_COM_RESSALVAS,
-    )
-    ata = documentos_services.gerar_ata(projeto)
-    sugrad = Usuario.objects.create_user(
-        email="sugrad.orientacoesatas@ufsm.br",
-        password="x",
-        nome_completo="SUGRAD",
-        papel=Usuario.SUGRAD,
-        cpf=None,
-    )
-    documentos_services.devolver_ata(ata, por=sugrad, comentario="Falta a assinatura.")
-
-    client.force_login(orientador.usuario)
-    conteudo = client.get("/orientacoes/").content.decode()
-    assert "Falta a assinatura." in conteudo
-    assert f"/orientacoes/{ata.pk}/reenviar-sugrad/" in conteudo
 
 
 @pytest.mark.django_db

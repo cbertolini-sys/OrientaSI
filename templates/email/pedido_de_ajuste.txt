@@ -1,0 +1,9 @@
+Olá, {{ aluno.nome_completo }}.
+
+Seu orientador revisou o trabalho enviado e pediu um ajuste antes de agendar a banca:
+
+{{ comentario }}
+
+Entre no sistema, corrija e reenvie: {{ link }}
+
+OrientaSI, Sistema de Gestão de TCC

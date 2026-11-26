@@ -9,4 +9,4 @@ Se havia outra opção na sua candidatura, ela já foi acionada. Acesse o Orient
 
 {{ link }}
 
-OrientaSI — Sistema de Gestão de TCC
+OrientaSI, Sistema de Gestão de TCC

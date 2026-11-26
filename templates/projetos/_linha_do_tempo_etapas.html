@@ -1,0 +1,363 @@
+{% comment %}
+  Partial de templates/projetos/linha_do_tempo.html — os passos de UM
+  projeto (TCC I ou TCC II), extraído porque os dois blocos da página são
+  quase idênticos (só ganham Checklist/Termo quando `projeto.etapa ==
+  "TCC_II"`, entre Banca/resultado e Confirmação da correção).
+
+  Cada `<li class="etapa">` SEMPRE aparece, do primeiro ao último — ao
+  contrário do fluxo abstrato de /sobre/, aqui não há passo "escondido":
+  o pedido do usuário foi "o fluxograma dele... até o final do fluxo", e
+  esconder os passos futuros tornaria invisível o que ainda falta.
+  `.concluida`/`.atual`/`.pendente` (classe só deste arquivo, ver
+  entrada.css) mudam a cor da marca; o texto do badge dentro de cada
+  `.etapa-corpo` é quem carrega o significado pra quem não distingue cor
+  (WCAG 1.4.1).
+
+  As ações (formulários POST) são as MESMAS rotas que já existiam soltas
+  em orientacoes.html antes desta tela — só migraram de lugar. Sempre
+  atrás de `{% if projeto.pode_agir %}` (o orientador DESTE projeto);
+  aluno e coordenação nunca veem um botão aqui.
+{% endcomment %}
+<ol class="fluxograma mt-4">
+  <li class="etapa {% if projeto.etapa == 'TCC_II' and not projeto.tema_confirmado %}atual{% else %}concluida{% endif %}">
+    <span class="etapa-marca" aria-hidden="true"></span>
+    <div class="etapa-corpo">
+      <h4>Tema e orientador</h4>
+      {% if projeto.etapa == "TCC_II" and not projeto.tema_confirmado %}
+        {% comment %}
+          Pedido explícito do usuário (2026-09-23): o TCC II nasce com o
+          tema COPIADO do TCC I em silêncio (`criar_tcc_ii_automatico`) —
+          passo obrigatório antes de qualquer outra coisa:
+          `services.enviar_submissao` recusa o aluno enquanto
+          `tema_confirmado` continuar `False`.
+        {% endcomment %}
+        <span class="badge badge-neutral badge-sm">Aguardando confirmação do orientador</span>
+        <p>
+          Tema copiado do TCC I{% if projeto.tema %}: "{{ projeto.tema.titulo }}"{% else %} (sem tema específico){% endif %},
+          com {{ projeto.orientador.nome_completo }}.
+        </p>
+        {% if projeto.pode_agir %}
+          <p class="mt-1"><a href="{% url 'projetos:confirmar_tema_tcc_ii' projeto.pk %}" class="link">Confirmar tema</a></p>
+        {% endif %}
+      {% else %}
+        <span class="badge badge-success badge-sm">Concluído</span>
+        <p>
+          {% if projeto.tema %}Tema "{{ projeto.tema.titulo }}", com{% else %}Sem tema específico, com{% endif %}
+          {{ projeto.orientador.nome_completo }}.
+          {% if projeto.coorientador or projeto.coorientador_externo %}
+            Coorientador: {% if projeto.coorientador %}{{ projeto.coorientador.usuario.nome_completo }}{% else %}{{ projeto.coorientador_externo }} (externo){% endif %}.
+          {% endif %}
+        </p>
+      {% endif %}
+    </div>
+  </li>
+
+  <li class="etapa {% if projeto.enviou_trabalho and projeto.submissao.aprovada_pelo_orientador %}concluida{% else %}atual{% endif %}">
+    <span class="etapa-marca" aria-hidden="true"></span>
+    <div class="etapa-corpo">
+      <h4>Envio do trabalho</h4>
+      {% if not projeto.enviou_trabalho %}
+        <span class="badge badge-neutral badge-sm">Pendente</span>
+        <p>
+          {% if projeto.etapa == "TCC_II" and not projeto.tema_confirmado %}
+            Aguardando o orientador confirmar o tema, no passo acima.
+          {% else %}
+            O aluno ainda não enviou o trabalho.
+            {% if eh_aluno %}<a href="{% url 'projetos:meu_tcc' %}" class="link">Enviar agora</a>.{% endif %}
+          {% endif %}
+        </p>
+      {% elif projeto.submissao.aprovada_pelo_orientador %}
+        <span class="badge badge-success badge-sm">Aprovado pelo orientador</span>
+        <p><a href="{{ projeto.submissao.pdf.url }}" class="link">Ver PDF enviado (versão {{ projeto.submissao.versao }})</a></p>
+      {% else %}
+        {% comment %}
+          Revisão do orientador ANTES de agendar a banca (pedido explícito
+          do usuário, 2026-09-23), dentro do MESMO passo — "revisar" só
+          faz sentido depois de "enviar", não é um passo à parte. Sem
+          histórico de rodadas: `projeto.submissao.comentario_revisao` é
+          sempre o ÚLTIMO pedido de ajuste, e some assim que o orientador
+          aprova (`services.revisar_submissao`).
+        {% endcomment %}
+        <span class="badge badge-neutral badge-sm">Aguardando revisão do orientador</span>
+        <p><a href="{{ projeto.submissao.pdf.url }}" class="link">Ver PDF enviado (versão {{ projeto.submissao.versao }})</a></p>
+        {% if projeto.submissao.comentario_revisao %}
+          <p class="mt-1"><strong>Ajuste pedido:</strong> {{ projeto.submissao.comentario_revisao }}</p>
+        {% endif %}
+        {% if projeto.pode_agir %}
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            <form method="post" action="{% url 'projetos:aprovar_versao' projeto.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary btn-sm">Aprovar versão</button>
+            </form>
+            <a href="{% url 'projetos:pedir_ajuste' projeto.pk %}" class="btn btn-outline btn-sm">Pedir ajuste</a>
+          </div>
+        {% endif %}
+      {% endif %}
+    </div>
+  </li>
+
+  <li class="etapa
+    {% if projeto.status == 'REPROVADO' or projeto.status == 'CANCELADO' %}atual
+    {% elif projeto.banca_ativa.status == 'AGENDADA' %}atual
+    {% elif projeto.status == 'APROVADO_COM_RESSALVAS' or projeto.status == 'APROVADO' or projeto.status == 'CONCLUIDO' %}concluida
+    {% else %}pendente{% endif %}">
+    <span class="etapa-marca" aria-hidden="true"></span>
+    <div class="etapa-corpo">
+      <h4>Banca e resultado</h4>
+      {% if projeto.banca_ativa.status == "AGENDADA" %}
+        <span class="badge badge-primary badge-sm">Agendada</span>
+        <p>{{ projeto.banca_ativa.data_hora }} · {{ projeto.banca_ativa.local }}</p>
+        <p class="text-sm text-base-content/80">
+          Membros:
+          {% for membro in projeto.banca_ativa.membros.all %}
+            {% if membro.professor %}{{ membro.professor.usuario.nome_completo }}{% else %}{{ membro.nome_externo }} (externo){% endif %}{% if not forloop.last %}, {% endif %}
+          {% endfor %}
+        </p>
+        {% if projeto.pode_agir %}
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            <a href="{% url 'bancas:editar' projeto.banca_ativa.pk %}" class="btn btn-outline btn-sm">Editar</a>
+            <form method="post" action="{% url 'bancas:cancelar' projeto.banca_ativa.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline btn-sm">Cancelar</button>
+            </form>
+            <a href="{% url 'bancas:resultado' projeto.banca_ativa.pk %}" class="btn btn-primary btn-sm">Registrar resultado</a>
+          </div>
+        {% endif %}
+      {% elif projeto.status == "REPROVADO" %}
+        <span class="badge badge-error badge-sm">Reprovado</span>
+        <p>Nota {{ projeto.banca_ativa.nota }}. {{ projeto.banca_ativa.comentario }}</p>
+        {% if projeto.pode_agir %}
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            <form method="post" action="{% url 'projetos:reabrir_projeto' projeto.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline btn-sm">Reabrir projeto</button>
+            </form>
+            <form method="post" action="{% url 'projetos:cancelar_projeto' projeto.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline btn-sm">Cancelar definitivamente</button>
+            </form>
+          </div>
+        {% endif %}
+      {% elif projeto.status == "CANCELADO" %}
+        <span class="badge badge-neutral badge-sm">Cancelado</span>
+        <p>Este projeto foi encerrado definitivamente depois de reprovado.</p>
+      {% elif projeto.status == "APROVADO_COM_RESSALVAS" or projeto.status == "APROVADO" or projeto.status == "CONCLUIDO" %}
+        {% comment %}
+          Comparação DIRETA de `projeto.status`, não `{% elif
+          projeto.banca_ativa %}` sozinho (achado H-1 da re-auditoria,
+          2026-09-22, reproduzido aqui na primeira versão desta tela e
+          corrigido igual): um projeto REABERTO depois de reprovado
+          (`reabrir_projeto`, volta a `EM_ANDAMENTO`) continua com
+          `banca_ativa` apontando pra banca REALIZADA antiga (histórico,
+          até uma banca nova ser agendada) — um `banca_ativa` truthy
+          sozinho capturaria esse projeto reaberto também, mostrando de
+          novo o resultado antigo em vez do link "Agendar banca" do ramo
+          `else` abaixo.
+
+          Texto do badge lido de `get_resultado_display` (acréscimo
+          posterior, pedido explícito do usuário, 2026-09-23), não mais
+          fixo em "Aprovado com ressalvas": desde que `Projeto.APROVADO`
+          virou um resultado direto de banca (sem ressalva nenhuma), um
+          texto fixo aqui mentiria pra esse caso.
+        {% endcomment %}
+        <span class="badge badge-success badge-sm">{{ projeto.banca_ativa.get_resultado_display }}</span>
+        <p>Nota {{ projeto.banca_ativa.nota }}. {{ projeto.banca_ativa.comentario }}</p>
+      {% else %}
+        <span class="badge badge-neutral badge-sm">Pendente</span>
+        <p>
+          {% if projeto.enviou_trabalho and projeto.submissao.aprovada_pelo_orientador %}
+            Aguardando agendamento.
+            {% if projeto.pode_agir %}<a href="{% url 'bancas:agendar' projeto.pk %}" class="link">Agendar banca</a>.{% endif %}
+          {% elif projeto.enviou_trabalho %}
+            {% comment %}
+              Pedido explícito do usuário (2026-09-23): só pode agendar
+              depois do orientador aprovar a versão atual, no passo
+              acima — mesmo gate que `bancas.services.agendar_banca`
+              aplica no servidor.
+            {% endcomment %}
+            Só pode ser agendada depois do orientador aprovar a versão atual do trabalho.
+          {% else %}
+            Só pode ser agendada depois do envio do trabalho.
+          {% endif %}
+        </p>
+      {% endif %}
+    </div>
+  </li>
+
+  {% if projeto.etapa == "TCC_II" %}
+    {% comment %}
+      Termo de aceite de publicação: obrigatório nos DOIS caminhos do TCC
+      II, com ou sem ressalvas (achado desta rodada, 2026-09-23, junto com
+      `Projeto.APROVADO` direto entrando como resultado de banca) — é
+      consentimento de publicação, não uma correção; sem exigi-lo também
+      no caminho "aprovado direto", um TCC II concluiria sem nunca poder
+      aparecer no catálogo público (`apps.publico.services.
+      catalogo_publico` filtra por `termo_publicacao__isnull=False`). Por
+      isso este passo fica FORA do bloco `veio_de_ressalvas` abaixo.
+    {% endcomment %}
+    <li class="etapa {% if projeto.termo_assinado %}concluida{% elif projeto.status == 'APROVADO_COM_RESSALVAS' or projeto.status == 'APROVADO' %}atual{% else %}pendente{% endif %}">
+      <span class="etapa-marca" aria-hidden="true"></span>
+      <div class="etapa-corpo">
+        <h4>Termo de aceite de publicação</h4>
+        {% if projeto.termo_assinado %}
+          <span class="badge badge-success badge-sm">Assinado</span>
+        {% else %}
+          <span class="badge badge-neutral badge-sm">Pendente</span>
+          <p>
+            Assinado pelo aluno, depois da defesa.
+            {% if eh_aluno and projeto.status == "APROVADO_COM_RESSALVAS" or eh_aluno and projeto.status == "APROVADO" %}<a href="{% url 'projetos:meu_tcc' %}" class="link">Assinar agora</a>.{% endif %}
+          </p>
+        {% endif %}
+      </div>
+    </li>
+  {% endif %}
+
+  {% if projeto.etapa == "TCC_II" and projeto.veio_de_ressalvas %}
+    {% comment %}
+      As duas etapas abaixo (checklist, versão revisada) só existem quando
+      a banca aprovou COM RESSALVAS (`projeto.veio_de_ressalvas` —
+      acréscimo posterior, pedido explícito do usuário, 2026-09-23): um
+      TCC II aprovado direto na banca não tem nada para corrigir, então
+      elas nem entram no fluxograma. `veio_de_ressalvas` também é `True`
+      enquanto a banca ainda não aconteceu (não dá para provar a AUSÊNCIA
+      de ressalva antes da defesa), então continuam aparecendo como
+      roadmap normal até lá.
+    {% endcomment %}
+    <li class="etapa {% if projeto.checklist_pendentes == 0 and projeto.itens_correcao_lista %}concluida{% elif projeto.status == 'APROVADO_COM_RESSALVAS' %}atual{% else %}pendente{% endif %}">
+      <span class="etapa-marca" aria-hidden="true"></span>
+      <div class="etapa-corpo">
+        <h4>Checklist de correções</h4>
+        {% if projeto.itens_correcao_lista %}
+          {% if projeto.checklist_pendentes == 0 %}
+            <span class="badge badge-success badge-sm">Concluído</span>
+          {% else %}
+            <span class="badge badge-neutral badge-sm">{{ projeto.checklist_pendentes }} pendente{{ projeto.checklist_pendentes|pluralize }}</span>
+          {% endif %}
+        {% else %}
+          <span class="badge badge-neutral badge-sm">Sem itens ainda</span>
+        {% endif %}
+        {% if projeto.pode_agir and projeto.status == "APROVADO_COM_RESSALVAS" %}
+          <p class="mt-1"><a href="{% url 'bancas:correcoes' projeto.pk %}" class="link">Gerenciar correções</a></p>
+        {% endif %}
+      </div>
+    </li>
+
+    <li class="etapa {% if projeto.enviou_trabalho and not projeto.versao_revisada_enviada and projeto.status == 'APROVADO_COM_RESSALVAS' %}atual{% elif projeto.versao_revisada_enviada %}concluida{% else %}pendente{% endif %}">
+      <span class="etapa-marca" aria-hidden="true"></span>
+      <div class="etapa-corpo">
+        <h4>Versão final revisada</h4>
+        {% if projeto.versao_revisada_enviada %}
+          <span class="badge badge-success badge-sm">Reenviada depois da banca</span>
+        {% else %}
+          <span class="badge badge-neutral badge-sm">Pendente</span>
+          <p>
+            O aluno reenvia a versão corrigida em Meu TCC, depois da defesa.
+            {% if eh_aluno and projeto.status == "APROVADO_COM_RESSALVAS" %}<a href="{% url 'projetos:meu_tcc' %}" class="link">Reenviar agora</a>.{% endif %}
+          </p>
+        {% endif %}
+      </div>
+    </li>
+  {% endif %}
+
+  {% if projeto.etapa == "TCC_II" %}
+    {% comment %}
+      Etapa exclusiva do TCC II (acréscimo posterior, pedido explícito do
+      usuário, 2026-09-23): o TCC I nunca confirma nada — a ata sai na
+      hora dentro de `apps.bancas.services.registrar_resultado`, em
+      qualquer resultado (Aprovado ou Reprovado). Reprovado no TCC II se
+      comporta igual: ata na hora, sem passar por aqui — por isso o
+      primeiro ramo abaixo intercepta REPROVADO/CANCELADO antes de
+      qualquer outra checagem.
+    {% endcomment %}
+    <li class="etapa
+      {% if projeto.status == 'REPROVADO' or projeto.status == 'CANCELADO' %}pendente
+      {% elif projeto.ata_ativa %}concluida
+      {% elif projeto.status == 'APROVADO_COM_RESSALVAS' and projeto.pronto_para_aprovar %}atual
+      {% elif projeto.status == 'APROVADO' and projeto.pronto_para_aprovar %}atual
+      {% else %}pendente{% endif %}">
+      <span class="etapa-marca" aria-hidden="true"></span>
+      <div class="etapa-corpo">
+        <h4>Confirmação da correção</h4>
+        {% if projeto.status == "REPROVADO" or projeto.status == "CANCELADO" %}
+          <span class="badge badge-neutral badge-sm">Não se aplica: reprovado gera a ata direto</span>
+        {% elif projeto.ata_ativa %}
+          <span class="badge badge-success badge-sm">Aprovado</span>
+          <p>Nota {{ projeto.banca_ativa.nota }}. {{ projeto.banca_ativa.comentario }}</p>
+        {% elif projeto.status == "APROVADO_COM_RESSALVAS" or projeto.status == "APROVADO" %}
+          {% if projeto.pronto_para_aprovar %}
+            <span class="badge badge-neutral badge-sm">Pendente</span>
+            <p>Nota final e parecer escrito, substituindo o que a banca registrou na defesa.</p>
+            {% if projeto.pode_agir %}
+              <p class="mt-1">
+                <a href="{% url 'projetos:aprovar_projeto' projeto.pk %}" class="link">Confirmar correção</a>
+              </p>
+            {% endif %}
+          {% else %}
+            {% comment %}
+              Mesmo raciocínio da orientacoes.html original, achado do
+              pedido do usuário: mostrar um botão "Aprovar" que ia falhar
+              nos gates de `services.aprovar_projeto` é pior UX que
+              apontar pro passo que falta, alguns passos acima. Texto
+              condicionado a `veio_de_ressalvas` (achado desta rodada,
+              2026-09-23): um TCC II aprovado direto só espera o termo —
+              mencionar checklist/versão revisada aqui seria enganoso.
+            {% endcomment %}
+            {% if projeto.veio_de_ressalvas %}
+              <span class="badge badge-neutral badge-sm">Aguardando checklist, termo e versão revisada</span>
+            {% else %}
+              <span class="badge badge-neutral badge-sm">Aguardando o termo de aceite de publicação</span>
+            {% endif %}
+          {% endif %}
+        {% else %}
+          <span class="badge badge-neutral badge-sm">Ainda não chegamos aqui</span>
+        {% endif %}
+      </div>
+    </li>
+  {% endif %}
+
+  <li class="etapa {% if projeto.status == 'CONCLUIDO' %}concluida{% elif projeto.ata_ativa %}atual{% else %}pendente{% endif %}">
+    <span class="etapa-marca" aria-hidden="true"></span>
+    <div class="etapa-corpo">
+      <h4>Ata e revisão da SUGRAD</h4>
+      {% if projeto.ata_ativa %}
+        <p>
+          Ata {{ projeto.ata_ativa.numero }} ·
+          <a href="{{ projeto.ata_ativa.pdf.url }}" class="link">Baixar PDF</a>
+        </p>
+        {% if projeto.ata_ativa.revisao.status == "APROVADA" %}
+          <span class="badge badge-success badge-sm">Aprovada pela SUGRAD</span>
+        {% elif projeto.ata_ativa.revisao.status == "DEVOLVIDA" %}
+          <span class="badge badge-error badge-sm">Devolvida</span>
+          <p>{{ projeto.ata_ativa.revisao.comentario }}</p>
+          {% if projeto.pode_agir %}
+            <form method="post" action="{% url 'projetos:reenviar_ata' projeto.ata_ativa.pk %}" class="mt-2">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline btn-sm">Reenviar à SUGRAD</button>
+            </form>
+          {% endif %}
+        {% else %}
+          <span class="badge badge-neutral badge-sm">Aguardando revisão</span>
+        {% endif %}
+      {% else %}
+        <span class="badge badge-neutral badge-sm">Ainda não chegamos aqui</span>
+      {% endif %}
+    </div>
+  </li>
+
+  <li class="etapa limite {% if projeto.status == 'CONCLUIDO' %}concluida{% else %}pendente{% endif %}">
+    <span class="etapa-marca" aria-hidden="true"></span>
+    <div class="etapa-corpo">
+      <h4>{{ projeto.get_etapa_display }} concluído</h4>
+      {% if projeto.status == "CONCLUIDO" %}
+        <span class="badge badge-success badge-sm">Concluído</span>
+        {% if projeto.etapa == "TCC_I" %}
+          <p>O TCC II nasce automaticamente, com o mesmo orientador.</p>
+        {% else %}
+          <p>Fim do ciclo deste aluno.</p>
+        {% endif %}
+      {% else %}
+        <span class="badge badge-neutral badge-sm">Ainda não chegamos aqui</span>
+      {% endif %}
+    </div>
+  </li>
+</ol>

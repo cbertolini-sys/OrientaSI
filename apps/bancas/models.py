@@ -45,20 +45,33 @@ class Banca(models.Model):
     status = models.CharField("status", max_length=9, choices=STATUS, default=AGENDADA)
     # Uma nota e um resultado só, não um por membro (spec §3.2): decidido
     # coletivamente na apresentação, digitado pelo orientador. `resultado`
-    # usa as MESMAS strings de `Projeto.APROVADO_COM_RESSALVAS`/
-    # `Projeto.REPROVADO` — `registrar_resultado` grava
-    # `projeto.status = banca.resultado` sem nenhuma tradução no meio.
+    # usa as MESMAS strings de `Projeto.APROVADO`/
+    # `Projeto.APROVADO_COM_RESSALVAS`/`Projeto.REPROVADO` —
+    # `registrar_resultado` grava `projeto.status = banca.resultado` sem
+    # nenhuma tradução no meio.
     # `max_length=32` (achado L2 da auditoria, 2026-09-22): antes era 22, um
     # ajuste exato a `len("APROVADO_COM_RESSALVAS")` sem folga nenhuma — um
     # nome de status futuro mais comprido truncaria/erraria silenciosamente.
     # Continua acoplado ao `max_length` de `Projeto.status`, de propósito:
     # os dois precisam caber qualquer valor que passe por essa atribuição
     # direta.
+    #
+    # Acréscimo posterior, pedido explícito do usuário (2026-09-23):
+    # `Projeto.APROVADO` entrou como terceira opção — TCC I só tem
+    # `APROVADO`/`REPROVADO` (nunca "com ressalvas": sem etapa de correção
+    # nenhuma, a ata é gerada na hora pelos dois); TCC II mantém as três
+    # opções, mas só "com ressalvas" abre o checklist de correções — um
+    # `APROVADO` direto no TCC II ainda passa por Confirmação da correção
+    # (nota final/parecer), só sem os gates de checklist/termo/versão
+    # revisada. `services.registrar_resultado` valida por etapa
+    # (`apps/bancas/services.py`), não aqui — `choices` não é trava de
+    # banco.
     nota = models.DecimalField("nota", max_digits=3, decimal_places=1, null=True, blank=True)
     resultado = models.CharField(
         "resultado",
         max_length=32,
         choices=[
+            (Projeto.APROVADO, "Aprovado"),
             (Projeto.APROVADO_COM_RESSALVAS, "Aprovado com ressalvas"),
             (Projeto.REPROVADO, "Reprovado"),
         ],
@@ -81,7 +94,7 @@ class Banca(models.Model):
         ]
 
     def __str__(self):
-        return f"Banca de {self.projeto} — {self.get_status_display()}"
+        return f"Banca de {self.projeto} ({self.get_status_display()})"
 
 
 class MembroBanca(models.Model):
@@ -158,4 +171,4 @@ class ItemCorrecao(models.Model):
         ordering = ["criado_em"]
 
     def __str__(self):
-        return f"{self.projeto} — {self.descricao[:50]}"
+        return f"{self.projeto}: {self.descricao[:50]}"

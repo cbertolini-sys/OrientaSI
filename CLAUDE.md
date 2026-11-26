@@ -93,12 +93,14 @@ Todos os comandos devem rodar via container Docker:
   orientador em `/orientacoes/` (`Submissao`, Bloco C, implementado). Reabertura
   e cancelamento definitivo de um projeto `Reprovado` (`reabrir_projeto`/
   `cancelar_projeto`, Bloco D, implementado). Confirmação de correções
-  (`aprovar_projeto`, `Aprovado com Ressalvas → Aprovado`, Bloco E,
-  implementado — sem checklist para o TCC I, ver "Ciclo de Vida" abaixo). O
+  (`aprovar_projeto`, `Aprovado com Ressalvas`/`Aprovado` → `Aprovado`,
+  Bloco E, implementado — hoje exclusivo do TCC II, ver "Ciclo de Vida"
+  abaixo para o desenho atual). O
   modelo `Projeto` nasce no Bloco B; as transições `EM_ANDAMENTO` →
-  `Aguardando Defesa` → `Aprovado com Ressalvas` → `Aprovado` → `Concluído`
+  `Aguardando Defesa` → `Aprovado`/`Aprovado com Ressalvas` → `Concluído`
   (ou `Reprovado`/`Cancelado`) já estão todas implementadas para o TCC I e o
-  TCC II (Bloco F, implementado). O TCC II nasce por
+  TCC II (Bloco F, implementado — ver "Ciclo de Vida" para quais status
+  cada etapa alcança). O TCC II nasce por
   `criar_tcc_ii_automatico` (a partir de um TCC I `Concluído`, mesmo aluno e
   orientador, `anterior` — self-FK — apontando para o TCC I, sem checar
   limite de vagas) ou por `criar_tcc_ii_manual` (professor cria do zero para
@@ -112,14 +114,72 @@ Todos os comandos devem rodar via container Docker:
   que deixa o professor escolher a etapa. `coorientador`/`coorientador_externo`
   no `Projeto` são
   só informativos, e mutuamente exclusivos (`CheckConstraint`
-  `projeto_coorientador_nao_duplo`). Para o TCC II, `aprovar_projeto` exige
-  três gates antes de aprovar — diferente do TCC I, que não tem nenhum
-  deles: todos os `ItemCorrecao` concluídos; um `TermoPublicacao` assinado
-  (existência da linha = assinado); e a versão final revisada de fato
-  enviada (`Submissao.atualizada_em` depois da `data_hora` da `Banca`
-  `REALIZADA` mais recente — reenvio é permitido, mas opcional, desde o
-  Bloco G, e nada garantia que o professor esperasse por ele antes desta
-  checagem, pedido explícito do usuário, 2026-09-22).
+  `projeto_coorientador_nao_duplo`). `aprovar_projeto` é hoje EXCLUSIVO do
+  TCC II (ver o acréscimo mais abaixo sobre resultado direto de banca) —
+  recusa qualquer TCC I —, e exige até três gates antes de confirmar,
+  dependendo do resultado que a banca deu: um `TermoPublicacao` assinado
+  (existência da linha = assinado) é SEMPRE obrigatório; todos os
+  `ItemCorrecao` concluídos e a versão final revisada de fato enviada
+  (`Submissao.atualizada_em` depois da `data_hora` da `Banca` `REALIZADA`
+  mais recente — reenvio é permitido, mas opcional, desde o Bloco G) só
+  entram quando a banca deu "Aprovado com Ressalvas" (pedido explícito do
+  usuário, 2026-09-22/23 — ver o acréscimo abaixo).
+
+  **Acréscimo posterior, pedido explícito do usuário (2026-09-23) — revisão
+  pré-banca:** antes de `agendar_banca` (`apps/bancas`), o orientador revisa
+  a versão ATUAL da `Submissao` (`services.revisar_submissao`) e aprova
+  (`aprovar_versao_view`, "Aprovar versão") ou pede ajuste com um comentário
+  obrigatório (`pedir_ajuste_view`, "Pedir ajuste" — dispara e-mail ao
+  aluno). Pode se repetir várias rodadas: cada reenvio do aluno
+  (`enviar_submissao`) reseta `Submissao.aprovada_pelo_orientador` para
+  `False` e limpa `comentario_revisao` — a aprovação vale só para a versão
+  que foi revisada, nunca para a próxima. Sem histórico de rodadas (mesmo
+  padrão de `RevisaoSUGRAD`/`TermoPublicacao`: uma linha só, a mais
+  recente). `apps.bancas.services.agendar_banca` RECUSA agendar enquanto
+  `aprovada_pelo_orientador` for `False` — o professor não pode mais
+  agendar a banca sem antes ter revisado o que o aluno enviou.
+
+  **Acréscimo posterior, mesmo pedido — nota/parecer na confirmação da
+  correção:** `aprovar_projeto` agora exige `nota`/`parecer` (parâmetros
+  obrigatórios) e GRAVA os dois direto em `Banca.nota`/`Banca.comentario`
+  da banca `REALIZADA` mais recente, substituindo o que foi registrado no
+  momento da defesa (`services.registrar_resultado`, Bloco D). Não é um
+  campo novo em `Projeto`: `gerar_ata` já lê nota/comentário da banca, e
+  duas fontes de "nota" por projeto criaria ambiguidade sobre qual delas é
+  a válida. Vale para TCC I e TCC II igualmente — só os gates que precisam
+  ser satisfeitos ANTES de chegar a `aprovar_projeto` continuam diferentes
+  entre as duas etapas (ver acima).
+
+  **Acréscimo posterior, mesmo pedido — confirmação obrigatória do tema do
+  TCC II:** `Projeto.tema_confirmado` (`BooleanField`, `default=True` —
+  cobre toda criação normal, que já envolve uma escolha explícita de tema)
+  nasce `False` SÓ em `criar_tcc_ii_automatico` (o tema é copiado em
+  silêncio do TCC I, não uma escolha nova do orientador). Enquanto
+  `tema_confirmado` for `False`, `enviar_submissao` recusa o aluno — o TCC
+  II fica visível na linha do tempo, mas travado, até o orientador confirmar
+  (ou trocar) o tema em `confirmar_tema_tcc_ii_view`
+  (`services.confirmar_tema_tcc_ii`, `/orientacoes/<id>/confirmar-tema/`).
+  `tema=None` é uma confirmação válida (seguir sem tema específico); só
+  `tema_confirmado` decide se o passo já aconteceu.
+
+  **Acréscimo posterior, pedido explícito do usuário (2026-09-24) —
+  resultado direto de banca:** `Banca.resultado` ganhou uma terceira opção,
+  `Projeto.APROVADO` ("Aprovado", sem ressalva nenhuma), ao lado de
+  `APROVADO_COM_RESSALVAS`/`REPROVADO` (`apps/bancas/models.py`). O TCC I só
+  aceita `APROVADO`/`REPROVADO` — nunca "com ressalvas", porque nunca teve
+  etapa de correção nenhuma — e os dois geram a `Ata` NA HORA, dentro de
+  `apps.bancas.services.registrar_resultado`, sem nenhuma confirmação do
+  orientador no meio (`aprovar_projeto` recusa qualquer TCC I,
+  `ValidationError`). O TCC II mantém as três opções: `Reprovado` se
+  comporta como no TCC I (ata na hora, sem confirmação); `Aprovado` e
+  `Aprovado com Ressalvas` continuam esperando `aprovar_projeto` — a
+  diferença entre os dois é só QUAIS dos três gates acima se aplicam
+  (termo sempre; checklist/versão revisada só na ressalva), não SE passam
+  por confirmação. `aprovar_projeto` lê `banca_realizada.resultado` (a
+  `Banca` `REALIZADA` mais recente), não `projeto.status`, pra decidir isso
+  — `projeto.status` já pode ter sido setado direto pra `APROVADO` por
+  `registrar_resultado`, então não serve mais como pista de "veio de
+  ressalva".
 * `apps/bancas`: agendamento de banca (`agendar_banca`/`editar_banca`/
   `cancelar_banca`), registro do resultado da apresentação
   (`registrar_resultado`) e notificação por e-mail do agendamento (Bloco D,
@@ -129,15 +189,31 @@ Todos os comandos devem rodar via container Docker:
   pós-banca de um TCC II, digitado pelo orientador em
   `/bancas/<id>/correcoes/`, com e-mail ao aluno a cada item novo (decisão
   explícita do usuário, contra a recomendação de agrupar). Sem `Avaliacao`
-  por membro (decisão do Bloco D, ver regra 3).
+  por membro (decisão do Bloco D, ver regra 3). `registrar_resultado`
+  valida `resultado` por ETAPA, não só pela whitelist geral do campo
+  (`_valores_de_resultado_permitidos`, acréscimo posterior, pedido
+  explícito do usuário, 2026-09-24) — `Aprovado com Ressalvas` só é aceito
+  pra TCC II; um TCC I com esse resultado é `ValidationError`. É a mesma
+  função que gera a `Ata` na hora (TCC I em qualquer resultado, TCC II só
+  `Reprovado`) — ver o acréscimo em `apps/projetos`, acima.
 * `apps/documentos`: geração automática da `Ata` (PDF via WeasyPrint,
-  numeração sequencial `NNN/AAAA`) ao aprovar um projeto (TCC I ou TCC II), e
+  numeração sequencial `NNN/AAAA`) ao aprovar OU reprovar um projeto (TCC I
+  ou TCC II — acréscimo posterior, pedido explícito do usuário, 2026-09-24:
+  antes só "aprovar" gerava ata), e
   o painel da SUGRAD (`/painel/sugrad/`) para aprovar (`→ Concluído`) ou
   devolver com comentário (`RevisaoSUGRAD`, Bloco E, implementado).
   `RevisaoSUGRAD` é uma linha só por `Ata`, sem histórico de rodadas — o
   orientador reenvia a mesma ata depois de uma devolução. Aprovar a ata de um
-  TCC I dispara `criar_tcc_ii_automatico` (Bloco F) — aprovar a de um TCC II
-  não cria nada além (fim de linha, sem "TCC III").
+  TCC I `Aprovado` dispara `criar_tcc_ii_automatico` (Bloco F) — aprovar a
+  de um TCC II `Aprovado` não cria nada além (fim de linha, sem "TCC III").
+  **Acréscimo posterior, pedido explícito do usuário (2026-09-24):** a ata
+  de um projeto `Reprovado` também entra na fila do Painel SUGRAD, mesmo
+  fluxo de aprovar/devolver — mas `aprovar_ata` só muda `Projeto.status`
+  (pra `Concluído`, com o TCC II automático se for TCC I) quando o status
+  ERA `Aprovado`; se era `Reprovado`, aprovar a ata é só a SUGRAD
+  confirmando o recebimento do documento, e o projeto continua `Reprovado`
+  — `reabrir_projeto`/`cancelar_projeto` seguem disponíveis do mesmo jeito
+  de sempre (regra "Ciclo de Vida", item 6).
 * `apps/publico`: catálogo (`/catalogo/`) e calendário (`/calendario/`)
   públicos, sem login e sem models próprios — `services.py` só consulta
   `Projeto`/`Banca` dos apps donos (Bloco G, implementado). API REST só
@@ -148,6 +224,11 @@ Todos os comandos devem rodar via container Docker:
 
 Todo identificador de código (apps, modelos, campos, funções, variáveis) é em
 português. Interface, mensagens de erro, comentários e commits também.
+
+Nenhum texto de interface (labels, títulos, mensagens de erro/sucesso,
+texto de botão — qualquer string mostrada ao usuário final na tela) usa
+travessão (—). Comentários de código, docstrings e este próprio CLAUDE.md
+não são afetados por esta regra, só o que aparece na UI.
 
 ---
 
@@ -248,53 +329,86 @@ Bloco D para o raciocínio completo.
 
 O modelo `Projeto` existe desde o Bloco B (`apps/projetos/models.py`). O Bloco
 C acrescentou o envio do trabalho escrito (`Submissao`). O Bloco D implementou
-o ciclo até `Aprovado com Ressalvas`/`Reprovado`: `agendar_banca` fecha
-`EM_ANDAMENTO` → `Aguardando Defesa` (exige uma `Submissao` já enviada);
-`registrar_resultado` fecha `Aguardando Defesa` →
-`Aprovado com Ressalvas`/`Reprovado`; a partir de `Reprovado`,
-`reabrir_projeto`/`cancelar_projeto` levam a `Em Andamento` (o aluno tenta de
-novo) ou a `Cancelado` (fim de linha). O Bloco E fechou o restante do TCC I:
-`aprovar_projeto` fecha `Aprovado com Ressalvas` → `Aprovado` — **sem
-checklist para o TCC I**, decisão do brainstorming do Bloco E: o
-`inicio.pdf` só descreve checklist de correções e termo de publicação para o
-**TCC II** — `gerar_ata` roda no mesmo passo, e `aprovar_ata` (SUGRAD) fecha
-`Aprovado` → `Concluído`. O Bloco F implementou o TCC II sobre o mesmo
-modelo `Projeto`/mesma máquina de status: para o TCC II, `aprovar_projeto`
-exige adicionalmente que todo `ItemCorrecao` esteja concluído e que exista
-um `TermoPublicacao` (o aluno assina em `/meu-tcc/`) antes de aprovar —
-sem quebrar o caminho do TCC I, que continua sem esse checklist. **Acréscimo
-posterior, pedido explícito do usuário (2026-09-22):** um terceiro gate,
-a versão final revisada — `aprovar_projeto` também exige que
-`Submissao.atualizada_em` seja depois da `data_hora` da `Banca` `REALIZADA`
-mais recente do projeto, senão recusa com `ValidationError`. Sem essa
-checagem, o checklist e o termo por si só não garantiam que o aluno tivesse
-de fato reenviado o trabalho corrigido — o reenvio pós-banca (`Bloco G`)
-sempre foi permitido, nunca obrigatório. Quando a
-ata de um TCC I é aprovada pela SUGRAD, `criar_tcc_ii_automatico` cria o
-TCC II na hora (mesmo aluno/orientador, `anterior` apontando pro TCC I, sem
-checar limite de vagas); um professor também pode criar um TCC II
-manualmente a qualquer momento para um aluno sem TCC I no sistema
-(`criar_tcc_ii_manual`, checando limite de vagas).
+`agendar_banca` fechando `EM_ANDAMENTO` → `Aguardando Defesa` (exige uma
+`Submissao` já enviada) e `registrar_resultado` fechando `Aguardando Defesa`
+→ o resultado da banca; a partir de `Reprovado`, `reabrir_projeto`/
+`cancelar_projeto` levam a `Em Andamento` (o aluno tenta de novo) ou a
+`Cancelado` (fim de linha). O Bloco E fechou o restante do TCC I com
+`aprovar_projeto` (`Aprovado com Ressalvas` → `Aprovado`, sem checklist) e o
+Bloco F acrescentou os gates do TCC II (checklist, termo, depois versão
+revisada). **Acréscimo posterior, pedido explícito do usuário (2026-09-24) —
+redesenho do resultado da banca:** essa descrição original (Blocos D/E/F) não
+vale mais como está — ver o parágrafo seguinte para o desenho atual;
+histórico preservado acima só para contexto de como cada peça nasceu.
+
+**Desenho atual do resultado da banca**, pedido explícito do usuário
+(2026-09-24): `registrar_resultado` valida `resultado` por ETAPA
+(`apps.bancas.services._valores_de_resultado_permitidos`), não por uma
+whitelist só. **TCC I** só aceita `Aprovado`/`Reprovado` — nunca "com
+ressalvas", porque o TCC I nunca teve etapa de correção nenhuma — e os DOIS
+geram a `Ata` NA HORA, dentro do próprio `registrar_resultado`, sem
+confirmação nenhuma do orientador no meio (`aprovar_projeto` recusa
+qualquer TCC I direto, `ValidationError`). **TCC II** aceita as três opções:
+`Reprovado` se comporta como no TCC I (ata na hora); `Aprovado` e `Aprovado
+com Ressalvas` continuam esperando `aprovar_projeto` (a "Confirmação da
+correção" da linha do tempo) antes da ata — a diferença entre os dois é só
+quais dos três gates de `aprovar_projeto` se aplicam: o **termo de aceite
+de publicação** (`TermoPublicacao`, assinado em `/meu-tcc/`) é SEMPRE
+obrigatório nos dois casos (é consentimento de publicação, não uma
+correção — sem ele um TCC II "aprovado direto" concluiria sem nunca poder
+aparecer no catálogo público, que filtra por `termo_publicacao__isnull=
+False`); o **checklist de correções** (`ItemCorrecao`, todos concluídos) e a
+**versão final revisada** (`Submissao.atualizada_em` depois da `data_hora`
+da `Banca` `REALIZADA` mais recente — pedido explícito do usuário,
+2026-09-22) só se aplicam quando o resultado foi `Aprovado com Ressalvas`.
+`aprovar_projeto` também recebe **nota final e parecer escrito**
+(obrigatórios, pedido explícito do usuário, 2026-09-23), que SUBSTITUEM o
+que a banca registrou na defesa (gravados direto em `Banca.nota`/
+`Banca.comentario`, sem campo próprio em `Projeto`). Em qualquer um dos
+caminhos (TCC I automático ou TCC II via `aprovar_projeto`), gerar a `Ata`
+notifica a SUGRAD no mesmo passo. Quando a ata de um TCC I `Aprovado` é
+aprovada pela SUGRAD, `criar_tcc_ii_automatico` cria o TCC II na hora (mesmo
+aluno/orientador, `anterior` apontando pro TCC I, sem checar limite de
+vagas); um professor também pode criar um TCC II manualmente a qualquer
+momento para um aluno sem TCC I no sistema (`criar_tcc_ii_manual`,
+checando limite de vagas). **A ata de um `Reprovado` também vai para o
+Painel SUGRAD** (mesmo fluxo de aprovar/devolver), mas aprová-la NÃO muda
+`Projeto.status` — ele continua `Reprovado`, com `reabrir_projeto`/
+`cancelar_projeto` disponíveis do mesmo jeito de sempre; "aprovar" ali é só
+a SUGRAD confirmando o recebimento do documento.
 
 1. **`Em Andamento`:** Aluno aceito e elaborando o trabalho.
-2. **`Aguardando Defesa`:** Aluno envia PDF/Editável e orientador agenda a banca
-   (`apps/bancas`, Bloco D).
+2. **`Aguardando Defesa`:** Aluno envia PDF/Editável; **acréscimo posterior,
+   pedido explícito do usuário (2026-09-23):** o orientador revisa a versão
+   enviada (`services.revisar_submissao`, "Aprovar versão"/"Pedir ajuste",
+   pode se repetir em várias rodadas) e só depois de aprovar consegue
+   agendar a banca (`apps/bancas`, Bloco D — `agendar_banca` recusa
+   enquanto a versão atual não estiver aprovada).
 3. **`Aprovado com Ressalvas`:** Defesa realizada com nota e comentários (uma
-   nota geral da banca, não uma por membro — ver regra 3), abrindo prazo de
-   correções.
-4. **`Aprovado`:** Orientador confirma a correção (`aprovar_projeto`). Para o
-   TCC I (Bloco E) é só uma confirmação, sem checklist. Para o TCC II (Bloco
-   F) exige o **checklist de correções** (`ItemCorrecao`, todos concluídos),
-   o **termo de aceite de publicação** (`TermoPublicacao`, assinado pelo
-   aluno) e a **versão final revisada** (`Submissao` reenviada depois da
-   banca — pedido explícito do usuário, 2026-09-22) antes de aprovar. Em
-   ambos os casos o sistema gera a `Ata` e notifica a SUGRAD no mesmo passo.
+   nota geral da banca, não uma por membro — ver regra 3), exclusivo do TCC
+   II (acréscimo posterior, 2026-09-24 — ver acima) — abre o checklist de
+   correções, além do termo e da nota/parecer finais que qualquer TCC II
+   aprovado precisa.
+4. **`Aprovado`:** Resultado direto da banca (TCC I e TCC II) OU o que
+   `aprovar_projeto` grava ao confirmar um TCC II que estava "com
+   ressalvas". Para o TCC I, chegar aqui já basta — a `Ata` sai na hora,
+   sem nenhuma confirmação do orientador (acréscimo posterior, 2026-09-24:
+   "a Confirmação da correção em Linha do tempo de um aluno em TCC I não é
+   necessária", pedido explícito do usuário). Para o TCC II, `aprovar_projeto`
+   ("Confirmação da correção") ainda precisa rodar antes da ata — exige
+   nota final/parecer e o termo de publicação sempre, mais checklist/versão
+   revisada só se o caminho foi "com ressalvas" (ver acima).
 5. **`Concluído`:** SUGRAD aprova a Ata no Painel SUGRAD (`aprovar_ata`,
-   `/painel/sugrad/`, Bloco E, implementado). Se a ata era de um TCC I, o
-   TCC II é criado automaticamente nesse momento (Bloco F); se já era de um
-   TCC II, o ciclo do aluno termina ali — nenhum "TCC III" é criado.
-6. **`Reprovado`:** Defesa realizada sem aprovação — o orientador reabre
-   (volta a `Em Andamento`) ou cancela definitivamente (`Cancelado`).
+   `/painel/sugrad/`, Bloco E, implementado) de um projeto `Aprovado`. Se a
+   ata era de um TCC I, o TCC II é criado automaticamente nesse momento
+   (Bloco F); se já era de um TCC II, o ciclo do aluno termina ali —
+   nenhum "TCC III" é criado.
+6. **`Reprovado`:** Defesa sem aprovação — a `Ata` sai na hora (acréscimo
+   posterior, 2026-09-24: "em ambos os casos [aprovado ou reprovado]
+   gera-se uma ata", pedido explícito do usuário) e também vai para o
+   Painel SUGRAD, mas aprovar essa ata não muda o status. O orientador
+   reabre (volta a `Em Andamento`) ou cancela definitivamente (`Cancelado`)
+   — disponível independentemente do estado da revisão da ata.
 7. **`Cancelado`:** Estado terminal — nenhuma ação definida a partir daqui
    (lacuna registrada, spec do Bloco D §2).
 

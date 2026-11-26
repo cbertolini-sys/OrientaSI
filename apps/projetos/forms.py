@@ -93,7 +93,7 @@ class _CampoTema(forms.ModelChoiceField):
     orienta cada um."""
 
     def label_from_instance(self, tema):
-        return f"{tema.titulo} — {tema.professor.usuario.nome_completo}"
+        return f"{tema.titulo} ({tema.professor.usuario.nome_completo})"
 
 
 class FormularioCandidatura(MisturaAcessibilidadeFormulario, forms.Form):
@@ -174,7 +174,7 @@ class FormularioCandidatura(MisturaAcessibilidadeFormulario, forms.Form):
         professores_escolhidos = [tema.professor_id for tema in temas_escolhidos]
         if len(professores_escolhidos) != len(set(professores_escolhidos)):
             raise ValidationError(
-                "Cada professor só pode aparecer uma vez na candidatura — escolha temas de "
+                "Cada professor só pode aparecer uma vez na candidatura: escolha temas de "
                 "professores diferentes."
             )
         return cleaned
@@ -321,6 +321,60 @@ class FormularioCriarOrientacaoManual(MisturaAcessibilidadeFormulario, forms.For
     tema = forms.ModelChoiceField(
         label="Tema",
         queryset=Tema.objects.none(),
+        widget=forms.Select(attrs={"class": "select w-full"}),
+    )
+
+    def __init__(self, *args, professor=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if professor is not None:
+            self.fields["tema"].queryset = Tema.objects.filter(professor=professor)
+
+
+class FormularioPedirAjuste(MisturaAcessibilidadeFormulario, forms.Form):
+    """Comentário obrigatório ao pedir ajuste na submissão do aluno, antes
+    de agendar a banca (pedido explícito do usuário, 2026-09-23) — mesmo
+    raciocínio de `FormularioRecusaOpcao`: sem o comentário, o aluno não
+    tem como saber o que corrigir."""
+
+    comentario = forms.CharField(
+        label="O que precisa ser ajustado",
+        widget=forms.Textarea(attrs={"class": "textarea w-full"}),
+    )
+
+
+class FormularioConfirmacaoCorrecao(MisturaAcessibilidadeFormulario, forms.Form):
+    """Nota final e parecer escrito, na confirmação da correção (pedido
+    explícito do usuário, 2026-09-23) — substitui a nota/comentário
+    registrados na banca no momento da defesa (`services.aprovar_projeto`
+    grava os dois direto em `Banca.nota`/`Banca.comentario`)."""
+
+    nota = forms.DecimalField(
+        label="Nota final",
+        max_digits=3,
+        decimal_places=1,
+        min_value=0,
+        max_value=10,
+        widget=forms.NumberInput(attrs={"class": "input w-full", "step": "0.1"}),
+    )
+    parecer = forms.CharField(
+        label="Parecer final",
+        widget=forms.Textarea(attrs={"class": "textarea w-full"}),
+    )
+
+
+class FormularioConfirmarTemaTccII(MisturaAcessibilidadeFormulario, forms.Form):
+    """Confirmação (ou troca) do tema copiado automaticamente pro TCC II
+    recém-criado (pedido explícito do usuário, 2026-09-23). `tema` NÃO é
+    obrigatório — ao contrário de `FormularioCriarOrientacaoManual.tema` —
+    porque confirmar "sem tema específico" é uma resposta válida aqui
+    (mesmo vocabulário já usado na candidatura), e `tema=None` é só mais
+    um valor que `services.confirmar_tema_tcc_ii` aceita, não um formulário
+    inválido."""
+
+    tema = forms.ModelChoiceField(
+        label="Tema",
+        queryset=Tema.objects.none(),
+        required=False,
         widget=forms.Select(attrs={"class": "select w-full"}),
     )
 

@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block titulo %} · Linha do tempo{% endblock %}
+
+{% comment %}
+  Tela comum a aluno, orientador e coordenação (pedido explícito do
+  usuário, 2026-09-23) — "visualização + ações": os botões que antes
+  ficavam soltos em Orientandos atuais (agendar banca, aprovar, gerenciar
+  correções, reenviar à SUGRAD, reabrir/cancelar) migram pra dentro do
+  passo certo do fluxograma aqui. `pode_agir` decide se os botões de ação
+  aparecem (só o orientador DESTE projeto — `views.linha_do_tempo` anexa a
+  flag por projeto, não por página, porque TCC I e TCC II do mesmo aluno
+  podem ter orientadores diferentes depois de uma troca). Aluno e
+  coordenação nunca veem botão nenhum aqui: aluno não tem permissão pra
+  nenhuma dessas ações (ele age em Meu TCC — enviar/reenviar, assinar
+  termo), e coordenação só acompanha (as ações dela — trocar orientador,
+  conceder limite — moram no Painel de orientações, não aqui).
+
+  Reusa `.fluxograma`/`.etapa`/`.etapa-marca`/`.etapa-corpo` de
+  static/css/entrada.css (componente criado pra a página /sobre/) — mesmo
+  desenho, agora preenchido com o estado REAL de um aluno específico em
+  vez do fluxo genérico. Sem os modificadores `.decisao`/`.ramos` (são pro
+  fluxo abstrato de /sobre/, que mostra os DOIS ramos de uma bifurcação;
+  aqui só existe UM caminho, o que de fato aconteceu) — cada passo usa
+  `.concluida`/`.atual`/`.pendente` (só cor deste arquivo, abaixo; texto
+  do badge é quem carrega o significado pra quem não distingue cor).
+{% endcomment %}
+
+{% block conteudo %}
+  <article class="mx-auto max-w-3xl">
+    <h1 class="font-display text-2xl font-bold text-primary">
+      Linha do tempo de {{ aluno.nome_completo }}
+    </h1>
+
+    {% if not tcc_i and not tcc_ii %}
+      <p class="mt-4 text-base-content/80">Este aluno ainda não tem nenhum projeto de TCC.</p>
+    {% endif %}
+
+    {% if tcc_i %}
+      <section aria-labelledby="titulo-tcc-i" class="mt-8">
+        <h2 id="titulo-tcc-i" class="font-display text-xl font-bold text-primary">TCC I</h2>
+        <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-base-content/80">
+          <span class="badge badge-primary badge-sm">{{ tcc_i.get_status_display }}</span>
+          Orientador: {{ tcc_i.orientador.nome_completo }}
+          {% if tcc_i.tema %}, tema "{{ tcc_i.tema.titulo }}"{% endif %}
+        </p>
+        {% include "projetos/_linha_do_tempo_etapas.html" with projeto=tcc_i %}
+      </section>
+    {% endif %}
+
+    {% if tcc_ii %}
+      <section aria-labelledby="titulo-tcc-ii" class="mt-10">
+        <h2 id="titulo-tcc-ii" class="font-display text-xl font-bold text-primary">TCC II</h2>
+        <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-base-content/80">
+          <span class="badge badge-primary badge-sm">{{ tcc_ii.get_status_display }}</span>
+          Orientador: {{ tcc_ii.orientador.nome_completo }}
+          {% if tcc_ii.tema %}, tema "{{ tcc_ii.tema.titulo }}"{% endif %}
+        </p>
+        {% include "projetos/_linha_do_tempo_etapas.html" with projeto=tcc_ii %}
+      </section>
+    {% elif tcc_i and tcc_i.status != "CANCELADO" %}
+      {% comment %}
+        Pedido explícito do usuário (2026-09-23): "linha completa" pra
+        quem começou pelo TCC I — mostra os passos do TCC II como
+        PENDENTES (roadmap) mesmo antes do TCC II existir de verdade,
+        mesmo raciocínio de "mostrar o fluxo até o final" já aplicado
+        dentro de cada etapa (`_linha_do_tempo_etapas.html`). Sem passar
+        um `Projeto` não salvo pelo partial de verdade (`pk=None` quebraria
+        qualquer `{% url ... projeto.pk %}` alcançável, e `hasattr` num
+        O2O reverso de instância sem pk levanta `ValueError`, não a
+        `DoesNotExist` silenciosa de sempre) — os passos aqui são só
+        títulos, sem nenhum dado real pra mostrar.
+
+        `tcc_i.status != "CANCELADO"`: Cancelado é estado terminal sem
+        próximo passo (CLAUDE.md, "Ciclo de Vida", item 7) — prometer um
+        TCC II que nunca vai nascer automaticamente seria enganoso.
+        Reprovado continua mostrando o roadmap: o orientador ainda pode
+        reabrir o TCC I e o caminho pro TCC II continua real.
+      {% endcomment %}
+      <section aria-labelledby="titulo-tcc-ii" class="mt-10">
+        <h2 id="titulo-tcc-ii" class="font-display text-xl font-bold text-primary">TCC II</h2>
+        <p class="mt-1 text-sm text-base-content/70">Ainda não criado.</p>
+        <ol class="fluxograma mt-4">
+          {% for titulo in tcc_ii_passos_futuros %}
+            <li class="etapa pendente{% if forloop.last %} limite{% endif %}">
+              <span class="etapa-marca" aria-hidden="true"></span>
+              <div class="etapa-corpo">
+                <h4>{{ titulo }}</h4>
+                <span class="badge badge-neutral badge-sm">Ainda não chegamos aqui</span>
+              </div>
+            </li>
+          {% endfor %}
+        </ol>
+      </section>
+    {% endif %}
+  </article>
+{% endblock %}

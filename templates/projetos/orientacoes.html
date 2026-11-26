@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block titulo %} — Minhas orientações{% endblock %}
+{% block titulo %} · Minhas orientações{% endblock %}
 
 {% block conteudo %}
   <h1 class="font-display text-2xl font-bold text-primary">Minhas orientações</h1>
@@ -50,7 +50,7 @@
                     {% if opcao.tema %}
                       Tema: {{ opcao.tema.titulo }}
                     {% else %}
-                      Sem tema específico — orientação em aberto
+                      Sem tema específico (orientação em aberto)
                     {% endif %}
                   </p>
                   <p class="text-sm text-base-content/80">
@@ -115,129 +115,41 @@
           Orientandos atuais
         </h2>
         <p class="mt-2 text-sm text-base-content/80">
-          Alunos que você orienta em TCC I ou TCC II — de qualquer semestre,
+          Alunos que você orienta em TCC I ou TCC II, de qualquer semestre,
           enquanto a orientação não chegar a um status final.
+        </p>
+        <p class="mt-1">
+          <a href="{% url 'projetos:orientacoes_finalizadas' %}" class="link">Ver orientações finalizadas</a>
         </p>
 
         {% if orientandos %}
           <ul class="mt-4 space-y-3">
             {% for projeto in orientandos %}
+              {% comment %}
+                Achado do pedido do usuário (2026-09-23): esta lista
+                mostrava um bloco de ações inteiro por orientando (agendar
+                banca, registrar resultado, gerenciar correções, aprovar,
+                reenviar à SUGRAD, reabrir/cancelar) — toda essa
+                ramificação por status migrou pra `projetos:linha_do_tempo`
+                (tela comum a aluno, orientador e coordenação), e esta
+                lista volta a ser só um resumo compacto com um link. Duas
+                linhas por orientando (pedido explícito do usuário): nome
+                e ano/período em cima, badges e botão embaixo — sem tema
+                nem coorientador (já visíveis na própria linha do tempo).
+              {% endcomment %}
               <li class="rounded-box border border-base-300 p-4">
-                <p class="font-medium">{{ projeto.aluno.nome_completo }}</p>
-                <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-base-content/80">
+                <p class="font-medium">
+                  {{ projeto.aluno.nome_completo }}
+                  <span class="font-normal text-base-content/70">({{ projeto.ano }}/{{ projeto.periodo }})</span>
+                </p>
+                <div class="mt-2 flex flex-wrap items-center gap-2">
                   <span class="badge badge-neutral badge-sm">{{ projeto.get_etapa_display }}</span>
                   <span class="badge badge-primary badge-sm">{{ projeto.get_status_display }}</span>
-                  {% if projeto.tema %}<span>{{ projeto.tema.titulo }}</span>{% endif %}
-                </p>
-                {% if projeto.coorientador or projeto.coorientador_externo %}
-                  <p class="text-sm text-base-content/80">
-                    Coorientador:
-                    {% if projeto.coorientador %}{{ projeto.coorientador.usuario.nome_completo }}{% else %}{{ projeto.coorientador_externo }} (externo){% endif %}
-                  </p>
-                {% endif %}
-                {% comment %}
-                  Ramos, nesta ordem — a ORDEM importa porque `banca_ativa` é
-                  truthy para REALIZADA de mais de um status (Bloco D+E):
-                  1) AGENDADA: `projeto.banca_ativa.status` como proxy (mesmo
-                     raciocínio de candidatura.html sobre preferir um campo
-                     mais específico a comparar a string de status).
-                  2) APROVADO_COM_RESSALVAS: sem proxy melhor disponível — a
-                     `Ata` só existe depois de `APROVADO` — comparação direta
-                     de `projeto.status` (Bloco E, spec §7).
-                  3) APROVADO com ata DEVOLVIDA / 4) APROVADO sem pendência:
-                     idem, comparação direta (Bloco E).
-                  5) `elif projeto.banca_ativa and projeto.status == "REPROVADO"`:
-                     ACHADO H-1 da re-auditoria (2026-09-22, regressão do
-                     próprio achado C1): `projeto.status == "REPROVADO"`
-                     precisa estar EXPLÍCITO aqui, não só implícito por
-                     eliminação — antes da correção de C1
-                     (`banca_ativa_unica_por_projeto` deixar de contar uma
-                     banca REALIZADA como ocupando a vaga), um projeto
-                     REABERTO (`reabrir_projeto`, EM_ANDAMENTO) nunca tinha
-                     `banca_ativa` truthy, porque a única banca não
-                     cancelada dele já tinha sido "gasta". Depois de C1, um
-                     projeto reaberto continua com `banca_ativa` apontando
-                     para a banca REALIZADA antiga (histórico, até uma
-                     banca nova ser agendada) — e SEM esta condição extra,
-                     este ramo capturava esse projeto reaberto também,
-                     mostrando de novo "Resultado da banca: Reprovado" e os
-                     botões Reabrir/Cancelar, em vez do link "Agendar
-                     banca" do último ramo — deixando o fix de C1
-                     inalcançável pela tela, mesmo funcionando no banco.
-                {% endcomment %}
-                {% if projeto.submissao %}
-                  <p class="mt-1 text-sm">
-                    <a href="{{ projeto.submissao.pdf.url }}" class="link">
-                      Ver PDF enviado (versão {{ projeto.submissao.versao }})
-                    </a>
-                  </p>
-                {% endif %}
-
-                {% if projeto.banca_ativa.status == "AGENDADA" %}
-                  <p class="mt-1 text-sm">
-                    Banca agendada: {{ projeto.banca_ativa.data_hora }} — {{ projeto.banca_ativa.local }}
-                  </p>
-                  <p class="text-sm text-base-content/80">
-                    Membros:
-                    {% for membro in projeto.banca_ativa.membros.all %}
-                      {% if membro.professor %}{{ membro.professor.usuario.nome_completo }}{% else %}{{ membro.nome_externo }} (externo){% endif %}{% if not forloop.last %}, {% endif %}
-                    {% endfor %}
-                  </p>
-                  <div class="mt-2 flex flex-wrap items-center gap-2">
-                    <a href="{% url 'bancas:editar' projeto.banca_ativa.pk %}" class="btn btn-outline btn-sm">Editar</a>
-                    <form method="post" action="{% url 'bancas:cancelar' projeto.banca_ativa.pk %}">
-                      {% csrf_token %}
-                      <button type="submit" class="btn btn-outline btn-sm">Cancelar</button>
-                    </form>
-                    <a href="{% url 'bancas:resultado' projeto.banca_ativa.pk %}" class="btn btn-primary btn-sm">Registrar resultado</a>
-                  </div>
-                {% elif projeto.status == "APROVADO_COM_RESSALVAS" and projeto.etapa == "TCC_II" %}
-                  <div class="mt-2">
-                    <a href="{% url 'bancas:correcoes' projeto.pk %}" class="btn btn-outline btn-sm">
-                      Gerenciar correções
-                    </a>
-                  </div>
-                {% elif projeto.status == "APROVADO_COM_RESSALVAS" %}
-                  <div class="mt-2">
-                    <form method="post" action="{% url 'projetos:aprovar_projeto' projeto.pk %}">
-                      {% csrf_token %}
-                      <button type="submit" class="btn btn-primary btn-sm">Aprovar</button>
-                    </form>
-                  </div>
-                {% elif projeto.status == "APROVADO" and projeto.ata_ativa.revisao.status == "DEVOLVIDA" %}
-                  <p class="mt-1 text-sm">
-                    A SUGRAD devolveu a ata: {{ projeto.ata_ativa.revisao.comentario }}
-                  </p>
-                  <div class="mt-2">
-                    <form method="post" action="{% url 'projetos:reenviar_ata' projeto.ata_ativa.pk %}">
-                      {% csrf_token %}
-                      <button type="submit" class="btn btn-outline btn-sm">Reenviar à SUGRAD</button>
-                    </form>
-                  </div>
-                {% elif projeto.status == "APROVADO" %}
-                  <p class="mt-1 text-sm text-base-content/70">Aguardando revisão da SUGRAD.</p>
-                {% elif projeto.banca_ativa and projeto.status == "REPROVADO" %}
-                  <p class="mt-1 text-sm">
-                    Resultado da banca: Reprovado — nota {{ projeto.banca_ativa.nota }}.
-                    {{ projeto.banca_ativa.comentario }}
-                  </p>
-                  <div class="mt-2 flex flex-wrap items-center gap-2">
-                    <form method="post" action="{% url 'projetos:reabrir_projeto' projeto.pk %}">
-                      {% csrf_token %}
-                      <button type="submit" class="btn btn-outline btn-sm">Reabrir projeto</button>
-                    </form>
-                    <form method="post" action="{% url 'projetos:cancelar_projeto' projeto.pk %}">
-                      {% csrf_token %}
-                      <button type="submit" class="btn btn-outline btn-sm">Cancelar definitivamente</button>
-                    </form>
-                  </div>
-                {% elif not projeto.submissao %}
-                  <p class="mt-1 text-sm text-base-content/70">Ainda não enviou o trabalho.</p>
-                {% else %}
-                  <p class="mt-1 text-sm">
-                    <a href="{% url 'bancas:agendar' projeto.pk %}" class="link">Agendar banca</a>
-                  </p>
-                {% endif %}
+                  <a href="{% url 'projetos:linha_do_tempo' projeto.pk %}" class="btn btn-outline btn-sm">
+                    Ver linha do tempo
+                    <span class="sr-only"> de {{ projeto.aluno.nome_completo }}</span>
+                  </a>
+                </div>
               </li>
             {% endfor %}
           </ul>
@@ -261,8 +173,8 @@
         Criar nova orientação
       </h2>
       <p class="mt-2 text-sm text-base-content/80">
-        Para alunos com orientador já definido fora da candidatura normal — equivalência,
-        transferência ou TCC I concluído fora deste sistema.
+        Para alunos com orientador já definido fora da candidatura normal (equivalência,
+        transferência ou TCC I concluído fora deste sistema).
       </p>
       <form method="post" action="{% url 'projetos:criar_orientacao_manual' %}" class="mt-4 space-y-4">
         {% csrf_token %}

@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 
-{% block titulo %} — Correções{% endblock %}
+{% block titulo %} · Correções{% endblock %}
 
 {% block conteudo %}
   <article class="mx-auto max-w-2xl rounded-box bg-base-100 p-6 shadow-sm">
-    <h1 class="font-display text-2xl font-bold text-primary">Correções — {{ projeto.aluno.nome_completo }}</h1>
+    <h1 class="font-display text-2xl font-bold text-primary">Correções de {{ projeto.aluno.nome_completo }}</h1>
 
     <p class="mt-2 text-sm">
       {% if submissao_atual %}

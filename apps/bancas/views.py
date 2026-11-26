@@ -105,7 +105,7 @@ def resultado(request, banca_id):
     banca = get_object_or_404(Banca, pk=banca_id, projeto__orientador=request.user)
 
     if request.method == "POST":
-        formulario = FormularioResultadoBanca(request.POST)
+        formulario = FormularioResultadoBanca(request.POST, etapa=banca.projeto.etapa)
         if formulario.is_valid():
             try:
                 services.registrar_resultado(
@@ -121,7 +121,7 @@ def resultado(request, banca_id):
                 messages.success(request, "Resultado registrado.")
                 return redirect("projetos:orientacoes")
     else:
-        formulario = FormularioResultadoBanca()
+        formulario = FormularioResultadoBanca(etapa=banca.projeto.etapa)
 
     return render(request, "bancas/resultado.html", {"formulario": formulario, "banca": banca})
 

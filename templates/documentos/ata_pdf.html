@@ -11,7 +11,7 @@
   </style>
 </head>
 <body>
-  <h1>Ata de Defesa de TCC I — {{ numero }}</h1>
+  <h1>Ata de Defesa de TCC I nº {{ numero }}</h1>
   <table>
     <tr><th>Aluno</th><td>{{ projeto.aluno.nome_completo }}</td></tr>
     <tr><th>Orientador</th><td>{{ projeto.orientador.nome_completo }}</td></tr>
@@ -26,9 +26,9 @@
         {% endfor %}
       </td>
     </tr>
-    <tr><th>Nota</th><td>{{ banca.nota }}</td></tr>
+    <tr><th>Nota final</th><td>{{ banca.nota }}</td></tr>
     <tr><th>Resultado</th><td>{{ banca.get_resultado_display }}</td></tr>
-    <tr><th>Comentário da banca</th><td>{{ banca.comentario }}</td></tr>
+    <tr><th>Parecer final</th><td>{{ banca.comentario }}</td></tr>
   </table>
 </body>
 </html>

@@ -35,7 +35,7 @@ def enviar_ata_para_sugrad(self, ata_id):
     corpo = render_to_string("email/ata_para_sugrad.txt", {"ata": ata, "link": _link_login()})
     try:
         send_mail(
-            subject="OrientaSI — nova ata para revisão",
+            subject="OrientaSI: nova ata para revisão",
             message=corpo,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[sugrad.email],
@@ -63,7 +63,7 @@ def enviar_devolucao_para_orientador(self, ata_id):
     )
     try:
         send_mail(
-            subject="OrientaSI — a SUGRAD devolveu uma ata",
+            subject="OrientaSI: a SUGRAD devolveu uma ata",
             message=corpo,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[orientador.email],

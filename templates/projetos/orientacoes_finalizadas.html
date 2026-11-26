@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block titulo %} · Orientações finalizadas{% endblock %}
+
+{% comment %}
+  Pedido explícito do usuário (2026-09-23): complemento de "Orientandos
+  atuais" (`/orientacoes/`, que exclui justamente os projetos terminais) —
+  card de quantidade (componente `stats`/`stat` do DaisyUI, primeiro uso
+  no projeto) + lista de aluno, ano/período em que finalizou e tema, sem
+  mais nada (nem status, nem botão de ação: um projeto `CONCLUIDO` não
+  tem ação nenhuma disponível — é fim de linha).
+{% endcomment %}
+
+{% block conteudo %}
+  <article class="mx-auto max-w-3xl">
+    <h1 class="font-display text-2xl font-bold text-primary">Orientações finalizadas</h1>
+    <p class="mt-2 text-base-content/80">
+      Alunos que você orientou até o fim: TCC I ou TCC II concluído, com ata aprovada pela SUGRAD.
+    </p>
+
+    {% comment %}
+      `text-base-content` explícito em `.stat-title` (achado do axe-core ao
+      testar esta tela, primeiro uso do componente `stats` do DaisyUI no
+      projeto): a cor padrão do DaisyUI pra `.stat-title` mede 4.38:1
+      contra fundo branco — abaixo do piso de 4.5:1 do WCAG AA pra texto
+      normal (12px não é "texto grande"). Mesmo achado, mesmo remédio, já
+      registrado pro `<th>` do `.table` (`_lista_convites.html`) e outros
+      componentes DaisyUI com cor "suave" abaixo do necessário.
+    {% endcomment %}
+    <div class="stats mt-6 bg-base-100 shadow-sm">
+      <div class="stat">
+        <div class="stat-title text-base-content">Total finalizadas</div>
+        <div class="stat-value text-primary">{{ quantidade }}</div>
+      </div>
+    </div>
+
+    {% if projetos %}
+      <ul class="mt-6 space-y-3">
+        {% for projeto in projetos %}
+          <li class="rounded-box border border-base-300 p-4">
+            <p class="font-medium">
+              {{ projeto.aluno.nome_completo }}
+              {% if projeto.ano_finalizado %}
+                <span class="font-normal text-base-content/70">({{ projeto.ano_finalizado }}/{{ projeto.periodo_finalizado }})</span>
+              {% endif %}
+            </p>
+            <p class="mt-1 text-sm text-base-content/80">
+              {% if projeto.tema %}{{ projeto.tema.titulo }}{% else %}Sem tema{% endif %}
+            </p>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="mt-6 text-base-content/80">Nenhuma orientação finalizada ainda.</p>
+    {% endif %}
+  </article>
+{% endblock %}

@@ -35,7 +35,7 @@ def enviar_agendamento_banca(self, banca_id):
             "email/banca_agendada_aluno.txt", {"aluno": aluno, "banca": banca, "link": link}
         )
         send_mail(
-            subject="OrientaSI — sua banca de defesa foi agendada",
+            subject="OrientaSI: sua banca de defesa foi agendada",
             message=corpo_aluno,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[aluno.email],
@@ -53,7 +53,7 @@ def enviar_agendamento_banca(self, banca_id):
                 {"professor": professor_usuario, "aluno": aluno, "banca": banca, "link": link},
             )
             send_mail(
-                subject="OrientaSI — você foi indicado para uma banca de defesa",
+                subject="OrientaSI: você foi indicado para uma banca de defesa",
                 message=corpo_professor,
                 from_email=settings.DEFAULT_FROM_EMAIL,
                 recipient_list=[professor_usuario.email],
@@ -76,7 +76,7 @@ def enviar_item_correcao_criado(self, item_id):
     )
     try:
         send_mail(
-            subject="OrientaSI — novo item de correção no seu TCC II",
+            subject="OrientaSI: novo item de correção no seu TCC II",
             message=corpo,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[item.projeto.aluno.email],

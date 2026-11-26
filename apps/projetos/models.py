@@ -160,6 +160,15 @@ class Projeto(models.Model):
         "coorientador (externo)", max_length=200, blank=True, default=""
     )
     criado_em = models.DateTimeField("criado em", auto_now_add=True)
+    # `default=True`: todo caminho de criação NORMAL (candidatura aceita,
+    # criação manual de TCC I/TCC II) já recebe `tema` de uma escolha
+    # explícita de quem criou o projeto — não precisa de confirmação
+    # nenhuma depois. A ÚNICA exceção é `criar_tcc_ii_automatico` (pedido
+    # explícito do usuário, 2026-09-23): o TCC II nasce com o tema
+    # COPIADO do TCC I em silêncio, e passa a exigir que o orientador
+    # confirme (ou troque) antes de o aluno poder enviar o trabalho —
+    # `criar_tcc_ii_automatico` é quem grava `False` explicitamente.
+    tema_confirmado = models.BooleanField("tema confirmado", default=True)
 
     class Meta:
         verbose_name = "projeto"
@@ -188,7 +197,7 @@ class Projeto(models.Model):
 
     def __str__(self):
         return (
-            f"{self.aluno.nome_completo} — {self.get_etapa_display()} "
+            f"{self.aluno.nome_completo}: {self.get_etapa_display()} "
             f"({self.ano}/{self.periodo})"
         )
 
@@ -242,7 +251,7 @@ class LimiteOrientacao(models.Model):
 
     def __str__(self):
         return (
-            f"{self.professor} — {self.get_etapa_display()} ({self.ano}/{self.periodo}): "
+            f"{self.professor}: {self.get_etapa_display()} ({self.ano}/{self.periodo}): "
             f"{self.limite}"
         )
 
@@ -308,7 +317,7 @@ class Candidatura(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.aluno} — {self.get_status_display()} ({self.ano}/{self.periodo})"
+        return f"{self.aluno}: {self.get_status_display()} ({self.ano}/{self.periodo})"
 
 
 class OpcaoCandidatura(models.Model):
@@ -405,7 +414,7 @@ class OpcaoCandidatura(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.candidatura} — opção {self.ordem} ({self.get_situacao_display()})"
+        return f"{self.candidatura}, opção {self.ordem} ({self.get_situacao_display()})"
 
 
 class Submissao(models.Model):
@@ -439,13 +448,20 @@ class Submissao(models.Model):
     versao = models.PositiveSmallIntegerField("versão", default=1)
     enviada_em = models.DateTimeField("enviada em", auto_now_add=True)
     atualizada_em = models.DateTimeField("atualizada em", auto_now=True)
+    # Revisão do orientador ANTES de agendar a banca (pedido explícito do
+    # usuário, 2026-09-23) — sem histórico de rodadas, mesmo padrão de
+    # `RevisaoSUGRAD`/`TermoPublicacao`: um reenvio novo volta esta linha
+    # pra `False`/vazio (`services.enviar_submissao` cuida disso), forçando
+    # nova revisão a cada versão. `agendar_banca` exige `True`.
+    aprovada_pelo_orientador = models.BooleanField("aprovada pelo orientador", default=False)
+    comentario_revisao = models.TextField("comentário da revisão", blank=True, default="")
 
     class Meta:
         verbose_name = "submissão"
         verbose_name_plural = "submissões"
 
     def __str__(self):
-        return f"{self.projeto} — versão {self.versao}"
+        return f"{self.projeto}, versão {self.versao}"
 
 
 class TermoPublicacao(models.Model):
@@ -469,4 +485,4 @@ class TermoPublicacao(models.Model):
         verbose_name_plural = "termos de publicação"
 
     def __str__(self):
-        return f"Termo de {self.projeto} — assinado em {self.assinado_em:%d/%m/%Y}"
+        return f"Termo de {self.projeto}, assinado em {self.assinado_em:%d/%m/%Y}"

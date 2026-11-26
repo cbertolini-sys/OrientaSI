@@ -57,7 +57,10 @@ def banca_agendada(db, orientador, dois_professores):
         periodo=1,
     )
     Submissao.objects.create(
-        projeto=projeto, pdf="submissoes/v1.pdf", editavel="submissoes/v1.docx"
+        projeto=projeto,
+        pdf="submissoes/v1.pdf",
+        editavel="submissoes/v1.docx",
+        aprovada_pelo_orientador=True,
     )
     return services.agendar_banca(
         projeto,

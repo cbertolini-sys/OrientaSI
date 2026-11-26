@@ -51,7 +51,10 @@ def cenario(db):
         periodo=1,
     )
     Submissao.objects.create(
-        projeto=projeto, pdf="submissoes/v1.pdf", editavel="submissoes/v1.docx"
+        projeto=projeto,
+        pdf="submissoes/v1.pdf",
+        editavel="submissoes/v1.docx",
+        aprovada_pelo_orientador=True,
     )
     membro_interno = _professor(3, "Membro Interno Notif")
     return {

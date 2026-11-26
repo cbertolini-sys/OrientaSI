@@ -160,6 +160,35 @@ def pode_assinar_termo(usuario, projeto):
     return bool(usuario and usuario.is_authenticated and usuario == projeto.aluno)
 
 
+def pode_revisar_submissao(usuario, projeto):
+    """`usuario` é exatamente o orientador de `projeto` — posse, mesmo
+    padrão de `pode_agendar_banca` (Bloco D). Revisão do trabalho antes de
+    agendar a banca, pedido explícito do usuário (2026-09-23)."""
+    return bool(usuario and usuario.is_authenticated and usuario == projeto.orientador)
+
+
+def pode_confirmar_tema_tcc_ii(usuario, projeto):
+    """`usuario` é exatamente o orientador de `projeto` — posse. Pedido
+    explícito do usuário (2026-09-23): o TCC II criado automaticamente
+    nasce com o tema copiado do TCC I, mas só o orientador pode
+    confirmá-lo (ou trocá-lo)."""
+    return bool(usuario and usuario.is_authenticated and usuario == projeto.orientador)
+
+
+def pode_ver_linha_do_tempo(usuario, projeto):
+    """`usuario` pode ver a linha do tempo de `projeto` — o aluno dono, o
+    orientador dono, ou a coordenação (QUALQUER projeto, por PAPEL, mesmo
+    formato de `pode_ajustar_orientacao`). A tela é comum aos três papéis
+    (pedido explícito do usuário, 2026-09-23), mas só aluno/orientador têm
+    posse — coordenação só acompanha, nunca aparece como dona de nada
+    aqui."""
+    return bool(
+        usuario
+        and usuario.is_authenticated
+        and (usuario == projeto.aluno or usuario == projeto.orientador or usuario.is_coordenador)
+    )
+
+
 def pode_criar_orientacao_manual(usuario, professor):
     """`usuario` é exatamente `professor` (Bloco F, spec §6 — e a exceção à
     regra inegociável nº 8 documentada no CLAUDE.md, que estende esta mesma

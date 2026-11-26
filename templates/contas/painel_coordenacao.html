@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block titulo %} — Painel da coordenação{% endblock %}
+{% block titulo %} · Painel da coordenação{% endblock %}
 
 {% block conteudo %}
   <h1 class="font-display text-2xl font-bold text-primary">Painel da coordenação</h1>
@@ -166,7 +166,7 @@
             <li class="flex flex-wrap items-center justify-between gap-3 border-b
                         border-base-300 pb-3 last:border-b-0">
               <span>
-                {{ pessoa.nome_completo }} — {{ pessoa.email }}
+                {{ pessoa.nome_completo }} ({{ pessoa.email }})
                 {% if pessoa.perfil_aluno %}
                   <span class="block text-sm text-base-content/70">
                     Matrícula {{ pessoa.perfil_aluno.matricula }}

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block titulo %} — Minha candidatura{% endblock %}
+{% block titulo %} · Minha candidatura{% endblock %}
 
 {% block conteudo %}
   <article class="mx-auto max-w-2xl rounded-box bg-base-100 p-6 shadow-sm">
@@ -35,7 +35,7 @@
             <div class="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p class="font-medium">
-                  {{ opcao.ordem }}ª opção — {{ opcao.professor.usuario.nome_completo }}
+                  {{ opcao.ordem }}ª opção: {{ opcao.professor.usuario.nome_completo }}
                   {% if opcao.ordem == candidatura_atual.opcao_atual %}
                     <span class="text-sm font-normal text-base-content/80">(processando agora)</span>
                   {% endif %}
@@ -44,7 +44,7 @@
                   {% if opcao.tema %}
                     Tema: {{ opcao.tema.titulo }}
                   {% else %}
-                    Sem tema específico — orientação em aberto
+                    Sem tema específico (orientação em aberto)
                   {% endif %}
                 </p>
                 {% comment %}
@@ -82,7 +82,7 @@
     {% else %}
       <p class="mt-2">
         Escolha até três temas do <a href="{% url 'projetos:mural' %}" class="link">mural</a>,
-        em ordem de preferência. Só a 1ª opção é obrigatória — se o professor da 1ª recusar ou
+        em ordem de preferência. Só a 1ª opção é obrigatória: se o professor da 1ª recusar ou
         não responder em 7 dias, a candidatura passa para a próxima automaticamente.
       </p>
 
