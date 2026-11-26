@@ -92,6 +92,12 @@
    com nenhuma classe do Tailwind/DaisyUI, pra não repetir o problema de
    especificidade (.section vs elemento) já registrado no CLAUDE.md. */
 @layer components {
+  /* Título de card com o botão de ajuda "?" (apps/comum/ajuda.py): o
+     botão vem logo depois da última palavra do título (título inline), e o
+     balão abre logo abaixo, ancorado neste bloco, nunca mais largo que o
+     card. Pedido do usuário (2026-11-26): ajuda próxima do título. */
+  .titulo-com-ajuda { position: relative; }
+  .titulo-com-ajuda > :is(h1, h2) { display: inline; }
   .fundo-degrade-heroi { background: var(--degrade-heroi); }
   .fundo-rodape { background: var(--azul-meia-noite); }
   .sombra-suave { box-shadow: var(--sombra-suave); }

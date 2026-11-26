@@ -86,6 +86,15 @@ AJUDA = {
 
 ## 4. Textos
 
+> **Revisão posterior (2026-11-26, pedido do usuário):** a versão abaixo
+> "ficou enorme, não dá para ler". Os textos em produção são uma versão
+> resumida — no máximo 3 itens por card, até 80 caracteres cada
+> (`tests/test_ajuda.py::test_ajuda_e_bem_resumida`) — e a fonte deles é
+> `apps/comum/ajuda.py`, não esta seção. O botão também mudou: "?" branco
+> num círculo laranja (`bg-warning`), logo depois do título, com o balão
+> abrindo abaixo do título (`.titulo-com-ajuda`). A lista abaixo fica só
+> como registro das regras que cada card resume.
+
 Valores entre chaves são interpolados (hoje: vagas 3, prazo 7 dias, 15 MB,
 4 coordenadores, convite 7 dias). **Para revisão do usuário.**
 

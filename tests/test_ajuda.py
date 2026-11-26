@@ -72,6 +72,21 @@ def test_entrada_interpola_sem_travessao_e_tem_padrao(chave):
             assert "{" not in texto and "}" not in texto
 
 
+MAXIMO_ITENS, MAXIMO_CARACTERES = 3, 80
+
+
+@pytest.mark.parametrize("chave", sorted(CHAVES))
+def test_ajuda_e_bem_resumida(chave):
+    """Pedido do usuário (2026-11-26): a primeira versão "ficou enorme, não
+    dá para ler". No máximo 3 itens por card, cada um com cerca de uma linha."""
+    itens = AJUDA[chave]["itens"]
+    for perfil in itens if isinstance(itens, dict) else [None]:
+        _, textos = itens_de_ajuda(chave, perfil)
+        assert len(textos) <= MAXIMO_ITENS, f"{chave}[{perfil}]: {len(textos)} itens"
+        for texto in textos:
+            assert len(texto) <= MAXIMO_CARACTERES, f"{chave}[{perfil}]: {len(texto)}: {texto}"
+
+
 def test_numeros_vem_das_constantes(settings):
     settings.PRAZO_RESPOSTA_DIAS = 11
     _, itens = itens_de_ajuda("candidatura", "aluno")
@@ -108,7 +123,7 @@ def test_tag_aceita_perfil_explicito():
         email="p@ufsm.br", password="x", nome_completo="P", cpf="98765432100"
     )
     html = _render('{% ajuda "linha_tcc_i" perfil="orientador" %}', professor)
-    assert "Aprovar versão" in html
+    assert "Aprove a versão" in html
 
 
 # --- O "sempre": todo título de card tem ajuda --------------------------------

@@ -1,8 +1,9 @@
 """Textos de ajuda dos cards (botão "?" ao lado de cada título).
 
 Pedido do usuário (2026-11-26): todo card das telas logadas mostra um resumo
-das regras da tela. Fonte única dos textos, revisados no spec
-docs/superpowers/specs/2026-11-26-ajuda-nos-cards-design.md (§4). Números
+das regras da tela. Fonte única dos textos (versão resumida, pedido do
+usuário em 2026-11-26; a primeira versão ficou no spec
+docs/superpowers/specs/2026-11-26-ajuda-nos-cards-design.md, §4). Números
 das regras entram por `{marcador}`, preenchidos por `valores_das_regras()`
 a partir das constantes do código, para a ajuda nunca divergir da regra.
 
@@ -31,52 +32,34 @@ def valores_das_regras():
 
 
 AJUDA = {
+    # Bem resumido (pedido do usuário, 2026-11-26): no máximo 3 itens por
+    # card, cada um com cerca de uma linha (tests/test_ajuda.py confere).
     "candidatura": {
         "titulo": "Minha candidatura",
         "itens": [
-            "Escolha até 3 temas do mural, em ordem de preferência. Só a 1ª "
-            "opção é obrigatória.",
-            "Cada orientador só pode aparecer uma vez: não dá para escolher "
-            "dois temas do mesmo professor.",
-            "A candidatura vai para um professor por vez. Se ele recusar ou "
-            "não responder em {prazo_dias} dias, ela passa sozinha para a "
-            "próxima opção.",
-            "O primeiro professor que aceitar vira seu orientador. Vale a "
-            "ordem de chegada, não o desempenho.",
-            "Professor sem vaga no semestre ({limite_vagas} orientandos em TCC "
-            "I) não pode ser escolhido.",
-            "Enquanto a candidatura estiver em curso, você pode cancelá-la.",
+            "Até 3 temas, em ordem de preferência. Só a 1ª é obrigatória.",
+            "Um tema por orientador: nada de dois temas do mesmo professor.",
+            "Sem resposta em {prazo_dias} dias, passa para a próxima opção.",
         ],
     },
     "meu_tcc": {
         "titulo": "Meu TCC",
         "itens": [
-            "Envie o PDF do trabalho e a versão editável: arquivo "
-            "({formatos_editavel}) ou link https, como Google Docs ou Overleaf.",
-            "Cada arquivo pode ter até {tamanho_mb} MB.",
-            "Reenviar substitui a versão anterior, que não fica guardada.",
-            "Cada versão nova precisa ser aprovada de novo pelo orientador. A "
-            "banca só é agendada depois disso.",
-            "No TCC II, o envio só abre depois que o orientador confirmar o tema.",
-            "Se a banca aprovar com ressalvas, conclua as correções pedidas e "
-            "envie a versão corrigida.",
-            "No TCC II aprovado, assine aqui o termo de publicação. Sem ele, o "
-            "trabalho não entra no catálogo público.",
+            "Envie o PDF e o editável (arquivo ou link), até {tamanho_mb} MB.",
+            "Reenviar substitui a versão e exige nova aprovação do orientador.",
+            "TCC II aprovado: assine aqui o termo de publicação.",
         ],
     },
     "mural": {
         "titulo": "Mural de temas",
         "itens": {
             "aluno": [
-                "Mostra os temas ativos de todos os professores. Use o filtro "
-                "de área para encontrar temas do seu interesse.",
-                "Para se candidatar, monte sua candidatura em Minha "
-                "candidatura: até 3 temas, um por professor.",
-                "O mesmo tema pode ser escolhido por mais de um aluno.",
+                "Temas ativos de todos os professores. Filtre por área.",
+                "Para se candidatar, use Minha candidatura.",
             ],
             "padrao": [
-                "Mostra os temas ativos de todos os professores, do jeito que " "os alunos veem.",
-                "Para cadastrar, editar ou desativar os seus temas, use Meus " "temas.",
+                "Temas ativos de todos os professores, como os alunos veem.",
+                "Seus temas ficam em Meus temas.",
             ],
         },
     },
@@ -84,289 +67,201 @@ AJUDA = {
         "titulo": "Meu perfil",
         "itens": {
             "aluno": [
-                "Mantenha nome, e-mail e telefone atualizados: é por eles que "
-                "orientador e coordenação falam com você.",
-                "Foto: .jpg, .jpeg, .png ou .webp, até {tamanho_mb} MB.",
+                "Mantenha e-mail e telefone em dia: é por eles que falam com você.",
+                "Foto: .jpg, .png ou .webp, até {tamanho_mb} MB.",
             ],
             "professor": [
-                "Mantenha nome, e-mail e telefone atualizados.",
-                "Suas áreas de atuação definem em quais áreas você pode " "cadastrar temas.",
-                "Foto: .jpg, .jpeg, .png ou .webp, até {tamanho_mb} MB.",
+                "Mantenha e-mail e telefone em dia.",
+                "Suas áreas definem onde você pode cadastrar temas.",
             ],
-            "padrao": ["Mantenha nome e e-mail atualizados."],
+            "padrao": ["Mantenha nome e e-mail em dia."],
         },
     },
     "linha_do_tempo": {
         "titulo": "Linha do tempo",
         "itens": {
-            "aluno": [
-                "Acompanhe cada passo do seu TCC I e TCC II. O passo "
-                "atual fica destacado e os concluídos ficam "
-                "marcados."
-            ],
-            "orientador": [
-                "Acompanhe o orientando e aja no passo certo: "
-                "revisar a versão, agendar a banca, registrar o "
-                "resultado e gerenciar as correções."
-            ],
-            "padrao": ["Visão do andamento do aluno. As ações de cada passo " "são do orientador."],
+            "aluno": ["O passo atual fica destacado, e os concluídos, marcados."],
+            "orientador": ["Aja no passo destacado: revisar, agendar banca, registrar resultado."],
+            "padrao": ["Andamento do aluno. As ações são do orientador."],
         },
     },
     "linha_tcc_i": {
         "titulo": "TCC I",
         "itens": {
             "aluno": [
-                "Passos: candidatura aceita, envio do trabalho, revisão "
-                "do orientador, banca, resultado, ata e SUGRAD.",
-                "No TCC I a banca dá Aprovado ou Reprovado. A ata sai na "
-                "hora, sem etapa de correção.",
-                "Quando a SUGRAD aprova a ata de um TCC I aprovado, seu "
-                "TCC II é criado automaticamente, com o mesmo "
-                "orientador.",
+                "A banca dá Aprovado ou Reprovado, e a ata sai na hora.",
+                "Ata aprovada pela SUGRAD cria seu TCC II automaticamente.",
             ],
             "orientador": [
-                "Revise a versão enviada (Aprovar versão ou Pedir "
-                "ajuste) antes de agendar a banca.",
-                "A banca tem você e mais dois membros. Membro " "externo entra só pelo nome.",
-                "Resultado: Aprovado ou Reprovado, com uma nota "
-                "única da banca. A ata é gerada na hora e vai para "
-                "a SUGRAD.",
-                "Se reprovado, você pode reabrir o projeto (volta "
-                "para Em andamento) ou cancelá-lo definitivamente.",
+                "Aprove a versão antes de agendar a banca.",
+                "Aprovado ou Reprovado: a ata sai na hora.",
+                "Se reprovado, reabra ou cancele o projeto.",
             ],
-            "padrao": [
-                "Passos: candidatura aceita, envio do trabalho, revisão "
-                "do orientador, banca, resultado, ata e SUGRAD.",
-                "No TCC I a banca dá Aprovado ou Reprovado, e a ata sai " "na hora.",
-            ],
+            "padrao": ["A banca dá Aprovado ou Reprovado, e a ata sai na hora."],
         },
     },
     "linha_tcc_ii": {
         "titulo": "TCC II",
         "itens": {
             "aluno": [
-                "O orientador precisa confirmar o tema antes de você " "enviar o trabalho.",
-                "A banca pode dar Aprovado, Aprovado com ressalvas ou " "Reprovado.",
-                "Com ressalvas: conclua o checklist de correções e " "envie a versão corrigida.",
-                "Em qualquer aprovação, assine o termo de publicação em " "Meu TCC.",
-                "Depois o orientador confirma a correção, a ata vai "
-                "para a SUGRAD e, aprovada, o TCC é concluído e entra "
-                "no catálogo público.",
+                "O envio abre depois que o orientador confirmar o tema.",
+                "Com ressalvas: conclua as correções e reenvie.",
+                "Aprovado: assine o termo de publicação em Meu TCC.",
             ],
             "orientador": [
-                "Confirme ou troque o tema herdado do TCC I. Até "
-                "lá, o aluno não consegue enviar.",
-                "Aprovado e Aprovado com ressalvas esperam a sua "
-                "Confirmação da correção, com nota final e "
-                "parecer, que substituem os da banca.",
-                "Para confirmar, o aluno precisa ter assinado o "
-                "termo de publicação. Com ressalvas, também "
-                "precisa ter concluído todas as correções e "
-                "enviado a versão corrigida depois da banca.",
-                "Reprovado gera a ata na hora, sem confirmação.",
+                "Confirme o tema para liberar o envio do aluno.",
+                "Aprovações esperam sua confirmação, com nota final e parecer.",
+                "Exige termo assinado; com ressalvas, correções e nova versão.",
             ],
-            "padrao": [
-                "A banca pode dar Aprovado, Aprovado com ressalvas ou " "Reprovado.",
-                "As aprovações passam pela Confirmação da correção do "
-                "orientador antes da ata. Reprovado gera a ata na "
-                "hora.",
-            ],
+            "padrao": ["Aprovações passam pela confirmação do orientador antes da ata."],
         },
     },
     "meus_temas": {
         "titulo": "Meus temas",
-        "itens": [
-            "Cadastre os temas que você oferece. Os temas ativos aparecem no "
-            "mural para os alunos."
-        ],
+        "itens": ["Temas ativos aparecem no mural para os alunos."],
     },
     "temas_cadastrados": {
         "titulo": "Temas cadastrados",
         "itens": [
-            "Desativar tira o tema do mural sem apagá-lo. Reativar " "devolve.",
-            "Só dá para excluir um tema que nunca foi escolhido numa "
-            "candidatura nem usado num projeto.",
-            "O mesmo tema pode ser orientado para mais de um aluno.",
+            "Desativar tira do mural sem apagar. Reativar devolve.",
+            "Só dá para excluir tema nunca usado em candidatura ou projeto.",
         ],
     },
     "novo_tema": {
         "titulo": "Novo tema",
         "itens": [
-            "Informe título, descrição e áreas. Só aparecem as áreas que você "
-            "declarou em Meu perfil.",
-            "O tema nasce ativo e já aparece no mural.",
+            "Só aparecem as áreas declaradas em Meu perfil.",
+            "O tema já nasce ativo no mural.",
         ],
     },
     "editar_tema": {
         "titulo": "Editar tema",
-        "itens": [
-            "As alterações aparecem no mural na hora.",
-            "Candidaturas e projetos já ligados ao tema continuam ligados a " "ele.",
-        ],
+        "itens": ["As mudanças aparecem no mural na hora."],
     },
     "orientacoes": {
         "titulo": "Minhas orientações",
-        "itens": [
-            "Pedidos de candidatura para responder, seus orientandos atuais e "
-            "criação manual de orientação, num lugar só."
-        ],
+        "itens": ["Pedidos para responder, orientandos atuais e criação manual."],
     },
     "pendentes": {
         "titulo": "Pedidos pendentes",
         "itens": [
-            "Cada pedido espera sua resposta por até {prazo_dias} dias. Sem "
-            "resposta, a candidatura passa para a próxima opção do aluno.",
-            "Para recusar, a justificativa é obrigatória, e o aluno a vê.",
-            "Aceitar cria o projeto de TCC I, se você tiver vaga: {limite_vagas} "
-            "em TCC I por semestre, salvo exceção da coordenação.",
+            "Responda em até {prazo_dias} dias, senão o pedido passa adiante.",
+            "Recusar exige justificativa, que o aluno vê.",
+            "Aceitar exige vaga: {limite_vagas} em TCC I por semestre.",
         ],
     },
     "orientandos": {
         "titulo": "Orientandos atuais",
-        "itens": [
-            "Abra a Linha do tempo de cada orientando para revisar o trabalho, "
-            "agendar a banca e registrar o resultado.",
-            "O estado do envio mostra se o aluno já mandou o trabalho e se a "
-            "versão atual já foi aprovada.",
-        ],
+        "itens": ["Abra a Linha do tempo para revisar, agendar banca e dar o resultado."],
     },
     "criar_orientacao": {
         "titulo": "Criar nova orientação",
         "itens": [
-            "Use quando o aluno já tem orientador definido fora do "
-            "sistema, como em equivalência ou transferência.",
-            "Escolha a etapa (TCC I ou TCC II), o aluno e, se quiser, um " "dos seus temas.",
-            "Vale o mesmo limite de {limite_vagas} vagas por etapa no " "semestre.",
-            "O aluno não pode ter outra orientação ativa na mesma " "etapa.",
+            "Para aluno com orientador definido fora do sistema.",
+            "Vale o limite de {limite_vagas} vagas por etapa no semestre.",
         ],
     },
     "orientacoes_finalizadas": {
         "titulo": "Orientações finalizadas",
-        "itens": [
-            "Orientações encerradas: concluídas, reprovadas ou "
-            "canceladas. Esta tela é só de consulta."
-        ],
+        "itens": ["Concluídas, reprovadas ou canceladas. Só consulta."],
     },
     "banca_formulario": {
         "titulo": "Agendar ou editar banca",
         "itens": [
-            "Só dá para agendar com o trabalho enviado e a versão atual " "aprovada por você.",
-            "Informe data, hora, local e dois membros além de você. "
-            "Membro externo entra só pelo nome, sem acesso ao sistema.",
-            "O aluno e os membros professores recebem o aviso por e-mail, "
-            "e a banca aparece no calendário público.",
+            "Exige trabalho enviado e versão aprovada por você.",
+            "Você e mais dois membros. Externo entra só pelo nome.",
         ],
     },
     "banca_resultado": {
         "titulo": "Registrar resultado",
         "itens": [
-            "Registre uma nota e um resultado únicos da banca, decididos " "na apresentação.",
-            "TCC I: Aprovado ou Reprovado. A ata sai na hora.",
-            "TCC II: Aprovado, Aprovado com ressalvas ou Reprovado. Só "
-            "Reprovado gera a ata na hora. Os outros esperam a Confirmação "
-            "da correção.",
+            "Uma nota e um resultado para a banca toda.",
+            "TCC I e Reprovado geram a ata na hora.",
+            "TCC II aprovado espera a Confirmação da correção.",
         ],
     },
     "correcoes": {
         "titulo": "Correções",
         "itens": [
-            "Liste as correções pedidas pela banca. O aluno recebe um e-mail a " "cada item novo.",
-            "Marque cada item como concluído. Todos precisam estar concluídos "
-            "para confirmar a correção.",
+            "O aluno recebe e-mail a cada item novo.",
+            "Todos concluídos liberam a Confirmação da correção.",
         ],
     },
     "aprovar_projeto": {
         "titulo": "Confirmar correção",
         "itens": [
-            "Informe a nota final e o parecer. Eles substituem o que a " "banca registrou.",
-            "Exige o termo de publicação assinado pelo aluno. Com "
-            "ressalvas, exige também todas as correções concluídas e a "
-            "versão corrigida enviada depois da banca.",
-            "Ao confirmar, a ata é gerada e vai para a SUGRAD.",
+            "Nota final e parecer substituem os da banca.",
+            "Exige termo assinado; com ressalvas, correções e nova versão.",
+            "Ao confirmar, a ata vai para a SUGRAD.",
         ],
     },
     "confirmar_tema_tcc_ii": {
         "titulo": "Confirmar tema do TCC II",
         "itens": [
-            "O TCC II criado automaticamente herda o tema do TCC I. "
-            "Confirme o mesmo tema, troque por outro seu ou siga sem "
-            "tema específico.",
-            "Enquanto você não confirmar, o aluno não consegue " "enviar o trabalho.",
+            "Confirme, troque ou siga sem tema específico.",
+            "Até confirmar, o aluno não consegue enviar.",
         ],
     },
     "pedir_ajuste": {
         "titulo": "Pedir ajuste",
         "itens": [
-            "O comentário é obrigatório, e o aluno o recebe por e-mail.",
-            "O aluno envia uma versão nova, que volta para a sua revisão.",
+            "Comentário obrigatório, enviado ao aluno por e-mail.",
+            "A nova versão volta para a sua revisão.",
         ],
     },
     "painel_coordenacao": {
         "titulo": "Painel da coordenação",
-        "itens": ["Convites, professores, alunos e coordenadores, num lugar " "só."],
+        "itens": ["Convites, professores, alunos e coordenadores."],
     },
     "professores": {
         "titulo": "Professores",
         "itens": [
-            "Promova um professor a coordenador ou revogue a coordenação. O "
-            "sistema admite no máximo {limite_coordenadores} coordenadores.",
-            "O último coordenador não pode remover o próprio acesso sem antes " "nomear outro.",
+            "No máximo {limite_coordenadores} coordenadores.",
+            "O último coordenador só sai depois de nomear outro.",
         ],
     },
-    "alunos": {"titulo": "Alunos", "itens": ["Lista os alunos que ainda não concluíram o TCC II."]},
+    "alunos": {
+        "titulo": "Alunos",
+        "itens": ["Alunos que ainda não concluíram o TCC II."],
+    },
     "convites": {
         "titulo": "Convites enviados",
-        "itens": [
-            "Cada convite vale {validade_convite} dias. Enquanto a pessoa não "
-            "usar o convite, você pode reenviá-lo, e o link anterior deixa de "
-            "valer."
-        ],
+        "itens": ["Valem {validade_convite} dias. Reenviar anula o link anterior."],
     },
     "convidar": {
         "titulo": "Convidar",
         "itens": [
-            "Convide alunos e professores pelo e-mail. A pessoa recebe um link "
-            "para criar a própria conta.",
-            "O link vale {validade_convite} dias.",
+            "A pessoa recebe um link para criar a conta, válido por {validade_convite} dias."
         ],
     },
     "painel_orientacoes": {
         "titulo": "Painel de orientações",
-        "itens": [
-            "Visão geral das orientações, troca de orientador e " "exceções ao limite de vagas."
-        ],
+        "itens": ["Orientações, troca de orientador e exceções de vagas."],
     },
     "projetos": {
         "titulo": "Projetos",
-        "itens": [
-            "Troque o orientador de um projeto quando necessário. O novo "
-            "orientador precisa ter vaga na etapa."
-        ],
+        "itens": ["O novo orientador precisa ter vaga na etapa."],
     },
     "limites": {
         "titulo": "Limites concedidos",
         "itens": [
-            "Exceções ativas ao limite de {limite_vagas} vagas.",
-            "Revogar não desfaz projetos já criados, só trava o próximo aceite.",
+            "Exceções ao limite de {limite_vagas} vagas.",
+            "Revogar não desfaz projetos, só trava o próximo aceite.",
         ],
     },
     "conceder_limite": {
         "titulo": "Conceder limite",
         "itens": [
-            "A exceção só aumenta o limite, nunca reduz, e vale para um "
-            "professor, uma etapa e o semestre atual.",
-            "A justificativa é obrigatória, e fica registrado quem " "concedeu.",
+            "Só aumenta o limite, para um professor, etapa e semestre.",
+            "Justificativa obrigatória.",
         ],
     },
     "painel_sugrad": {
         "titulo": "Painel SUGRAD",
         "itens": [
-            "Aprove a ata para concluir o TCC. Se for de um TCC I aprovado, "
-            "o TCC II do aluno é criado automaticamente.",
-            "Devolva com comentário quando houver algo a corrigir. O "
-            "orientador reenvia a mesma ata.",
-            "Ata de projeto reprovado: aprovar só confirma o recebimento, e "
-            "o projeto continua reprovado.",
+            "Aprovar conclui o TCC. TCC I aprovado gera o TCC II.",
+            "Devolver exige comentário, e o orientador reenvia.",
+            "Ata de reprovado: aprovar só confirma o recebimento.",
         ],
     },
 }
