@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from apps.comum.validators import (
     valida_extensao_editavel,
     valida_extensao_pdf,
+    valida_link_https,
     valida_tamanho_arquivo,
 )
 from apps.contas.forms import MisturaAcessibilidadeFormulario
@@ -279,10 +280,39 @@ class FormularioSubmissao(MisturaAcessibilidadeFormulario, forms.Form):
         label="PDF",
         validators=[valida_extensao_pdf, valida_tamanho_arquivo],
     )
+    # Arquivo OU link, exatamente um (acréscimo posterior, pedido explícito
+    # do usuário, 2026-11-26): os dois `required=False`, e `clean()` abaixo
+    # decide. Espelha a `CheckConstraint` `submissao_editavel_arquivo_xor_link`.
     editavel = forms.FileField(
-        label="Editável (.docx)",
+        label="Arquivo editável",
+        required=False,
+        help_text="Formatos: .docx, .odt, .pages, .tex ou .zip (projeto LaTeX).",
         validators=[valida_extensao_editavel, valida_tamanho_arquivo],
     )
+    link_editavel = forms.URLField(
+        label="Ou link do editável",
+        required=False,
+        max_length=500,
+        assume_scheme="https",
+        help_text=(
+            "Google Docs, Overleaf ou outro link https. "
+            "Compartilhe o documento com seu orientador."
+        ),
+        validators=[valida_link_https],
+    )
+
+    def clean(self):
+        dados = super().clean()
+        # Erro já apontado no próprio campo (extensão, link sem https): não
+        # somar um "envie um dos dois" que contradiria a mensagem do campo.
+        if "editavel" in self.errors or "link_editavel" in self.errors:
+            return dados
+        arquivo, link = dados.get("editavel"), dados.get("link_editavel")
+        if arquivo and link:
+            raise forms.ValidationError("Envie o arquivo editável ou o link, não os dois.")
+        if not arquivo and not link:
+            raise forms.ValidationError("Envie o arquivo editável ou informe um link.")
+        return dados
 
 
 class FormularioCriarOrientacaoManual(MisturaAcessibilidadeFormulario, forms.Form):

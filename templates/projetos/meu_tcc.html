@@ -37,6 +37,9 @@
             Você já enviou a versão {{ submissao_atual.versao }}. Reenviar abaixo
             substitui esta entrega.
           </p>
+          <div class="mt-1 text-sm">
+            {% include "projetos/_links_submissao.html" with submissao=submissao_atual %}
+          </div>
           {% if submissao_atual.aprovada_pelo_orientador %}
             <p class="mt-1 text-sm">
               <span class="badge badge-success badge-sm">Aprovada pelo orientador</span>

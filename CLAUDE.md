@@ -315,6 +315,20 @@ não são afetados por esta regra, só o que aparece na UI.
 7. **Validação de Uploads:** Validar obrigatoriamente as extensões `.pdf` e
    `.docx` e limite máximo de tamanho (ex: 15MB) via *validators* nos modelos
    (`apps/comum/validators.py`, `apps/contas/validators.py`).
+
+   **Acréscimo posterior, pedido explícito do usuário (2026-11-26) —
+   versão editável da `Submissao`:** além de `.docx`, o arquivo editável
+   aceita `.odt` (formato aberto), `.pages` (Mac), `.tex` e `.zip` (LaTeX,
+   arquivo único ou projeto inteiro) — `EXTENSAO_EDITAVEL`. No lugar do
+   arquivo, o aluno pode mandar um link `https://` qualquer (Google Docs,
+   Overleaf...; sem lista de domínios, `valida_link_https`) em
+   `Submissao.link_editavel`. Exatamente UM dos dois, nunca os dois e nunca
+   nenhum: `FormularioSubmissao.clean`, `services.enviar_submissao` e a
+   `CheckConstraint` `submissao_editavel_arquivo_xor_link`. O limite de
+   tamanho e a regra do campo `pdf` (só `.pdf`) não mudam. O editável
+   (arquivo ou link) aparece para orientador e aluno na linha do tempo e no
+   Meu TCC (`templates/projetos/_links_submissao.html`) — antes não tinha
+   link em tela nenhuma.
 8. **Alocação Contínua, Não por Desempenho (Bloco B):** o aluno manifesta
    interesse por até três professores em ordem, e o primeiro professor que
    aceitar leva a vaga — não o aluno com melhor desempenho escolar. Isso

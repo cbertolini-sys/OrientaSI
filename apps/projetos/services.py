@@ -624,7 +624,7 @@ def projeto_ativo_do_aluno(usuario, etapa):
 
 
 @transaction.atomic
-def enviar_submissao(projeto, por, pdf, editavel):
+def enviar_submissao(projeto, por, pdf, editavel=None, link_editavel=""):
     """Registra o envio (ou reenvio) do trabalho escrito de `projeto` (Bloco
     C, spec §5). Cria a `Submissao` na primeira chamada; nas seguintes,
     ATUALIZA a mesma linha (substitui `pdf`/`editavel`, incrementa `versao`)
@@ -668,8 +668,23 @@ def enviar_submissao(projeto, por, pdf, editavel):
     if projeto.etapa == Projeto.TCC_II and not projeto.tema_confirmado:
         raise ValidationError("O orientador ainda não confirmou o tema deste TCC II.")
 
+    # Versão editável: arquivo OU link, exatamente um (acréscimo posterior,
+    # pedido explícito do usuário, 2026-11-26). O formulário já confere; a
+    # checagem aqui protege quem chamar o serviço por outro caminho, e a
+    # `CheckConstraint` `submissao_editavel_arquivo_xor_link` é a última
+    # barreira. Num reenvio que troca um pelo outro, o que não veio fica
+    # vazio — nunca sobra um arquivo velho ao lado de um link novo.
+    if bool(editavel) == bool(link_editavel):
+        raise ValidationError(
+            "Envie o arquivo editável ou o link, não os dois."
+            if editavel
+            else "Envie o arquivo editável ou informe um link."
+        )
+    editavel = editavel or ""
+
     submissao, criada = Submissao.objects.get_or_create(
-        projeto=projeto, defaults={"pdf": pdf, "editavel": editavel}
+        projeto=projeto,
+        defaults={"pdf": pdf, "editavel": editavel, "link_editavel": link_editavel},
     )
     if not criada:
         # Pedido explícito do usuário (2026-09-23): um reenvio é uma
@@ -679,6 +694,7 @@ def enviar_submissao(projeto, por, pdf, editavel):
         # o conteúdo atual.
         submissao.pdf = pdf
         submissao.editavel = editavel
+        submissao.link_editavel = link_editavel
         submissao.versao += 1
         submissao.aprovada_pelo_orientador = False
         submissao.comentario_revisao = ""
@@ -686,6 +702,7 @@ def enviar_submissao(projeto, por, pdf, editavel):
             update_fields=[
                 "pdf",
                 "editavel",
+                "link_editavel",
                 "versao",
                 "atualizada_em",
                 "aprovada_pelo_orientador",

@@ -633,6 +633,7 @@ def meu_tcc(request):
                     por=request.user,
                     pdf=formulario.cleaned_data["pdf"],
                     editavel=formulario.cleaned_data["editavel"],
+                    link_editavel=formulario.cleaned_data["link_editavel"],
                 )
             except ValidationError as erro:
                 formulario.add_error(None, erro.messages[0])

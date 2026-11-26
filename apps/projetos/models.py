@@ -4,6 +4,7 @@ from django.db.models import Q
 from apps.comum.validators import (
     valida_extensao_editavel,
     valida_extensao_pdf,
+    valida_link_https,
     valida_tamanho_arquivo,
 )
 from apps.contas.models import Area, PerfilAluno, PerfilProfessor, Usuario
@@ -440,10 +441,22 @@ class Submissao(models.Model):
         upload_to="submissoes/",
         validators=[valida_extensao_pdf, valida_tamanho_arquivo],
     )
+    # A versão editável chega por ARQUIVO ou por LINK, exatamente um dos dois
+    # (acréscimo posterior, pedido explícito do usuário, 2026-11-26 — antes
+    # só arquivo `.docx`): `CheckConstraint` abaixo. `blank=True` em ambos
+    # porque cada um, sozinho, pode estar vazio.
     editavel = models.FileField(
         "editável",
         upload_to="submissoes/",
+        blank=True,
         validators=[valida_extensao_editavel, valida_tamanho_arquivo],
+    )
+    link_editavel = models.URLField(
+        "link do editável",
+        max_length=500,
+        blank=True,
+        default="",
+        validators=[valida_link_https],
     )
     versao = models.PositiveSmallIntegerField("versão", default=1)
     enviada_em = models.DateTimeField("enviada em", auto_now_add=True)
@@ -459,6 +472,15 @@ class Submissao(models.Model):
     class Meta:
         verbose_name = "submissão"
         verbose_name_plural = "submissões"
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    (~Q(editavel="") & Q(link_editavel=""))
+                    | (Q(editavel="") & ~Q(link_editavel=""))
+                ),
+                name="submissao_editavel_arquivo_xor_link",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.projeto}, versão {self.versao}"

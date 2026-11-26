@@ -68,7 +68,7 @@
         </p>
       {% elif projeto.submissao.aprovada_pelo_orientador %}
         <span class="badge badge-success badge-sm">Aprovado pelo orientador</span>
-        <p><a href="{{ projeto.submissao.pdf.url }}" class="link">Ver PDF enviado (versão {{ projeto.submissao.versao }})</a></p>
+        {% include "projetos/_links_submissao.html" with submissao=projeto.submissao %}
       {% else %}
         {% comment %}
           Revisão do orientador ANTES de agendar a banca (pedido explícito
@@ -79,7 +79,7 @@
           aprova (`services.revisar_submissao`).
         {% endcomment %}
         <span class="badge badge-neutral badge-sm">Aguardando revisão do orientador</span>
-        <p><a href="{{ projeto.submissao.pdf.url }}" class="link">Ver PDF enviado (versão {{ projeto.submissao.versao }})</a></p>
+        {% include "projetos/_links_submissao.html" with submissao=projeto.submissao %}
         {% if projeto.submissao.comentario_revisao %}
           <p class="mt-1"><strong>Ajuste pedido:</strong> {{ projeto.submissao.comentario_revisao }}</p>
         {% endif %}

@@ -2,6 +2,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 
 EXTENSOES_DOCUMENTO = {".pdf", ".docx"}
 EXTENSOES_IMAGEM = {".jpg", ".jpeg", ".png", ".webp"}
@@ -32,7 +33,12 @@ def valida_tamanho_arquivo(arquivo):
 
 
 EXTENSAO_PDF = {".pdf"}
-EXTENSAO_EDITAVEL = {".docx"}
+# Formatos do arquivo editável da `Submissao` (acréscimo posterior, pedido
+# explícito do usuário, 2026-11-26 — antes só `.docx`): `.odt` (formato
+# aberto, LibreOffice), `.pages` (Mac), `.tex` (LaTeX de arquivo único) e
+# `.zip` (projeto LaTeX inteiro: figuras, `.bib`, classe). O aluno também
+# pode mandar um link no lugar do arquivo (`Submissao.link_editavel`).
+EXTENSAO_EDITAVEL = {".docx", ".odt", ".pages", ".tex", ".zip"}
 
 
 def valida_extensao_pdf(arquivo):
@@ -46,7 +52,17 @@ def valida_extensao_pdf(arquivo):
 
 
 def valida_extensao_editavel(arquivo):
-    """Só `.docx` — usado no campo `editavel` de `Submissao`. Ver
+    """Só os formatos de `EXTENSAO_EDITAVEL` — usado no campo `editavel` de
+    `Submissao`. Ver
     `valida_extensao_pdf`, acima, para o motivo de não reaproveitar
     `valida_extensao_documento`."""
     _valida_extensao(arquivo, EXTENSAO_EDITAVEL)
+
+
+# Link do editável (`Submissao.link_editavel`): qualquer endereço `https://`
+# (Google Docs, Overleaf, OneDrive...) — sem lista de domínios, decisão do
+# usuário (2026-11-26). `http://` fica de fora: o link abre documento do
+# aluno, e não há motivo para aceitá-lo sem TLS.
+valida_link_https = URLValidator(
+    schemes=["https"], message="Informe um link que comece com https://."
+)

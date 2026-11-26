@@ -22,7 +22,13 @@ def aplica_estilo(formulario):
             # DaisyUI 5 não usa mais o sufixo "-bordered": `.file-input` já
             # nasce com borda visível, sem modificador.
             classe = "file-input w-full"
-        elif isinstance(widget, (forms.TextInput, forms.EmailInput, forms.PasswordInput)):
+        elif isinstance(
+            widget, (forms.TextInput, forms.EmailInput, forms.PasswordInput, forms.URLInput)
+        ):
+            # Cada um listado à parte: no Django, `EmailInput`, `PasswordInput`
+            # e `URLInput` herdam direto de `Input`, não de `TextInput` — o
+            # `URLInput` ficou de fora quando o primeiro `URLField` chegou
+            # (`FormularioSubmissao.link_editavel`) e o campo saiu sem moldura.
             classe = "input w-full"
         else:
             classe = None

@@ -1,0 +1,14 @@
+{% load arquivos %}
+{% comment %}
+  Links da versão enviada de uma `Submissao`: PDF e editável (arquivo OU
+  link, exatamente um, ver `Submissao.link_editavel`). Antes deste parcial o
+  editável não tinha link em tela nenhuma, nem para o orientador. Cada link
+  dentro de um <p>: alvo inline em texto, isento do mínimo de 44px
+  (WCAG 2.5.5/2.5.8, ver tests/test_toque.py).
+{% endcomment %}
+<p><a href="{{ submissao.pdf.url }}" class="link">Ver PDF enviado (versão {{ submissao.versao }})</a></p>
+{% if submissao.link_editavel %}
+  <p><a href="{{ submissao.link_editavel }}" class="link" rel="noopener noreferrer">Abrir editável (link externo)</a></p>
+{% elif submissao.editavel %}
+  <p><a href="{{ submissao.editavel.url }}" class="link">Ver editável ({{ submissao.editavel.name|extensao }})</a></p>
+{% endif %}
