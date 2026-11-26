@@ -1,0 +1,43 @@
+# Proxy reverso de produção (servidor 200.132.38.191, orientasi.ufsm.br).
+# Versionado a partir de 2026-11-26; antes vivia só no servidor. Ver
+# docs/superpowers/specs/2026-11-26-deploy-producao-design.md.
+
+# default_sni (opcoes globais): um cliente que conecta pelo IP literal
+# (curl, boa parte dos navegadores) geralmente NAO manda SNI no
+# ClientHello -- RFC 6066 define SNI para hostname, nao IP. Sem isto, o
+# handshake do bloco de IP abaixo trava com clientes sem SNI.
+{
+	default_sni 200.132.38.191
+}
+
+# Site principal -- dominio real (orientasi.ufsm.br, alias de
+# orientasi.cfw.ufsm.br, configurado no DNS da UFSM em 2026-09-24),
+# TLS automatico via Let's Encrypt. Caddy cuida do redirect http->https
+# sozinho para blocos com hostname (automatic HTTPS).
+orientasi.ufsm.br {
+	reverse_proxy web:8000
+}
+
+# MinIO (API S3) no mesmo dominio, porta 9000, com o MESMO certificado
+# Let's Encrypt do bloco acima (certificado e por hostname, nao por porta;
+# o desafio ACME continua nas portas 80/443). E o endpoint que o boto3 usa
+# tanto para gravar (de dentro do Docker, via hairpin NAT) quanto para
+# montar as URLs assinadas que o navegador segue -- S3_ENDPOINT no .env.
+# Antes era https://200.132.38.191:9000 com `tls internal` (autoassinado):
+# o boto3 recusava o certificado e NENHUM upload funcionava em producao.
+# O reverse_proxy preserva o cabecalho Host, entao a assinatura SigV4
+# calculada para orientasi.ufsm.br:9000 confere no MinIO.
+orientasi.ufsm.br:9000 {
+	reverse_proxy minio:9000
+}
+
+# Acesso direto por IP continua disponivel (self-signed) -- fallback de
+# diagnostico, mantido do deploy original antes do dominio existir.
+https://200.132.38.191 {
+	tls internal
+	reverse_proxy web:8000
+}
+
+http://200.132.38.191 {
+	redir https://200.132.38.191{uri} permanent
+}

@@ -1,0 +1,141 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: orientasi
+      POSTGRES_USER: orientasi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - dados_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orientasi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # Sem porta publicada: só a rede interna do compose alcança o Postgres.
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    # Tag fixa (nao :latest), e via quay.io (nao minio/minio do Docker Hub,
+    # que negou pull anonimo neste host): a VM roda um "Common KVM
+    # processor" sem os flags de CPU x86-64-v2 (sse4_2/popcnt/avx) que a
+    # build padrao do MinIO exige ("Fatal glibc error" em runtime, nao no
+    # pull). O sufixo "-cpuv1" e uma build oficial separada, so pra CPUs
+    # sem x86-64-v2 -- esta e a mais recente publicada (a MinIO parou de
+    # publicar variante -cpuv1 depois de setembro/2025; nao ha nenhuma mais
+    # nova compativel com esta CPU disponivel na data deste deploy).
+    image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z-cpuv1
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
+    volumes:
+      - dados_minio:/data
+    healthcheck:
+      # Esta build -cpuv1 empacota mc/curl/bash (ao contrario da release
+      # 2023 usada antes, so bash+coreutils) -- curl no endpoint oficial
+      # de liveness, em vez do truque /dev/tcp do bash.
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # Sem porta publicada: o Caddy é quem expõe o MinIO pra internet (porta
+    # 9000, TLS autoassinado) — ver Caddyfile. O bucket fica privado
+    # (URL assinada de verdade), diferente do dev.
+
+  minio_init:
+    # Mesmo motivo da tag fixa do servico minio, acima -- build -cpuv1 mais
+    # recente disponivel do cliente mc.
+    image: quay.io/minio/mc:RELEASE.2025-08-13T08-35-41Z-cpuv1
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set -- local http://minio:9000 "${S3_ACCESS_KEY}" "${S3_SECRET_KEY}" &&
+      mc mb --ignore-existing local/orientasi &&
+      echo 'bucket orientasi pronto (privado, producao)'
+      "
+
+  web:
+    build:
+      context: .
+      target: prod
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/saude/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  celery_worker:
+    build:
+      context: .
+      target: prod
+    command: celery -A config worker --loglevel=info
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  celery_beat:
+    build:
+      context: .
+      target: prod
+    command: celery -A config beat --loglevel=info --schedule=/tmp/celerybeat-schedule
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "9000:9000"
+    volumes:
+      - ./Caddyfile:/etc/caddyfile:ro
+      - dados_caddy:/data
+      - caddy_config:/config
+    command: caddy run --config /etc/caddyfile --adapter caddyfile
+    depends_on:
+      - web
+      - minio
+
+volumes:
+  dados_postgres:
+  dados_minio:
+  dados_caddy:
+  caddy_config:

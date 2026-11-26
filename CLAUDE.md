@@ -31,6 +31,13 @@ Todos os comandos devem rodar via container Docker:
 * **Rodar testes (Pytest + Playwright + axe-core):** `docker compose exec web pytest`
 * **Linter / Formatador:** `docker compose exec web ruff check .` / `docker compose exec web black .`
 * **Logs do Celery:** `docker compose logs -f celery_worker`
+* **Deploy em produção:** `scripts/deploy.sh` (da máquina do desenvolvedor,
+  depois do `git push`; ver README, seção "Deploy"). Produção usa
+  `docker-compose.prod.yml` + `Caddyfile` da raiz — ficam na raiz porque o
+  nome do projeto Compose (`orientasi`) vem do diretório e nomeia os volumes
+  de dados; mover os arquivos subiria volumes vazios.
+* **Backup de produção:** `scripts/backup.sh` (no servidor; cron diário 3h30
+  e a cada deploy, `~/backups/`, 14 dias).
 
 ---
 
@@ -77,6 +84,10 @@ Todos os comandos devem rodar via container Docker:
 * `tailwind`: compila `static/css/entrada.css` em `static/css/orientasi.css`
   (Tailwind CLI, modo `--watch`, imagem `node:22-alpine`, sem instalação local
   de Node). Sem `profiles`: sobe junto com `docker compose up -d`.
+* **Produção** (`docker-compose.prod.yml`): os mesmos serviços sem
+  `tailwind` (CSS compilado no build, etapa `prod` do Dockerfile), mais
+  `caddy` — TLS Let's Encrypt de `orientasi.ufsm.br` na 443 e o MinIO em
+  `orientasi.ufsm.br:9000` com o mesmo certificado (`S3_ENDPOINT`).
 
 ---
 

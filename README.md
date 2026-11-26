@@ -41,6 +41,28 @@ Playwright e axe-core, alvos de toque, responsividade, navegação por teclado,
 arquitetura (camada de serviço, ausência de regra de negócio em `views.py`/
 `models.py`), configuração de produção e geração de PDF.
 
+## Deploy (produção)
+
+Produção roda em `https://orientasi.ufsm.br` (servidor da UFSM,
+`200.132.38.191`), com `docker-compose.prod.yml` + `Caddyfile` da raiz do
+repositório. O `.env` de produção existe só no servidor (modelo em
+`.env.prod.example`).
+
+```bash
+git push origin main
+scripts/deploy.sh
+```
+
+O script recusa publicar fora da `main`, com mudanças sem commit ou com o
+commit local diferente de `origin/main`. No servidor ele faz `git pull`,
+backup, build, `migrate`, `up -d`, espera o healthcheck e limpa imagens
+antigas. Acesso por SSH com a chave `~/.ssh/orientasi_deploy`.
+
+**Backup:** `scripts/backup.sh` roda todo dia às 3h30 (cron do usuário
+`orientasi`) e a cada deploy, em `~/backups/AAAA-MM-DD_HHMMSS/`
+(`banco.dump` + `arquivos/`), com 14 dias de retenção. Restauração e
+rollback: comentários no topo de `scripts/backup.sh` e `scripts/deploy.sh`.
+
 ## Stack
 
 Django 5 + PostgreSQL + Celery/Redis + MinIO (S3), templates Django com HTMX,
