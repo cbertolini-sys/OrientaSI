@@ -1,10 +1,14 @@
 {% extends "base.html" %}
+{% load ajuda %}
 
 {% block titulo %} · Confirmar tema{% endblock %}
 
 {% block conteudo %}
   <article class="mx-auto max-w-xl rounded-box bg-base-100 p-6 shadow-sm">
-    <h1 class="font-display text-2xl font-bold text-primary">Confirmar tema do TCC II</h1>
+    <div class="flex items-start justify-between gap-2">
+      <h1 class="font-display text-2xl font-bold text-primary">Confirmar tema do TCC II</h1>
+      {% ajuda "confirmar_tema_tcc_ii" %}
+    </div>
     <p class="mt-2 text-sm text-base-content/80">
       {{ projeto.aluno.nome_completo }}. O tema abaixo veio copiado do TCC I: confirme ou troque por
       outro dos seus temas. Deixe em branco para seguir sem tema específico.

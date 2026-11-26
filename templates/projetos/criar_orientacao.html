@@ -1,10 +1,14 @@
 {% extends "base.html" %}
+{% load ajuda %}
 
 {% block titulo %} · Criar nova orientação{% endblock %}
 
 {% block conteudo %}
   <article class="mx-auto max-w-xl rounded-box bg-base-100 p-6 shadow-sm">
-    <h1 class="font-display text-2xl font-bold text-primary">Criar nova orientação</h1>
+    <div class="flex items-start justify-between gap-2">
+      <h1 class="font-display text-2xl font-bold text-primary">Criar nova orientação</h1>
+      {% ajuda "criar_orientacao" %}
+    </div>
     <p class="mt-2 text-sm text-base-content/80">
       Para alunos com orientador já definido fora da candidatura normal (equivalência,
       transferência ou TCC I concluído fora deste sistema).

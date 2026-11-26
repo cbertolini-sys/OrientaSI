@@ -1,10 +1,14 @@
 {% extends "base.html" %}
+{% load ajuda %}
 
 {% block titulo %} · Minha candidatura{% endblock %}
 
 {% block conteudo %}
   <article class="mx-auto max-w-2xl rounded-box bg-base-100 p-6 shadow-sm">
-    <h1 class="font-display text-2xl font-bold text-primary">Minha candidatura</h1>
+    <div class="flex items-start justify-between gap-2">
+      <h1 class="font-display text-2xl font-bold text-primary">Minha candidatura</h1>
+      {% ajuda "candidatura" %}
+    </div>
 
     {% if projeto_atual %}
       {% comment %}

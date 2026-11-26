@@ -1,9 +1,13 @@
 {% extends "base.html" %}
+{% load ajuda %}
 
 {% block titulo %} · Minhas orientações{% endblock %}
 
 {% block conteudo %}
-  <h1 class="font-display text-2xl font-bold text-primary">Minhas orientações</h1>
+  <div class="flex items-start justify-between gap-2">
+    <h1 class="font-display text-2xl font-bold text-primary">Minhas orientações</h1>
+    {% ajuda "orientacoes" %}
+  </div>
 
   {% comment %}
     Duas colunas, mesmo padrão de contas/painel_coordenacao.html,
@@ -32,9 +36,12 @@
   <div class="mt-6 grid gap-6 lg:grid-cols-[3fr_2fr] lg:items-start">
     <div class="flex min-w-0 flex-col gap-6">
       <section aria-labelledby="titulo-pendentes" class="rounded-box bg-base-100 p-6 shadow-sm">
-        <h2 id="titulo-pendentes" class="font-display text-xl font-bold text-primary">
-          Manifestações pendentes
-        </h2>
+        <div class="flex items-start justify-between gap-2">
+          <h2 id="titulo-pendentes" class="font-display text-xl font-bold text-primary">
+            Manifestações pendentes
+          </h2>
+          {% ajuda "pendentes" %}
+        </div>
         <p class="mt-2">
           Manifestações de interesse aguardando sua resposta. Aceitar cria o projeto de
           orientação; recusar exige uma justificativa, que é enviada ao aluno.
@@ -111,9 +118,12 @@
         orientandos.
       {% endcomment %}
       <section aria-labelledby="titulo-orientandos" class="rounded-box bg-base-100 p-6 shadow-sm">
-        <h2 id="titulo-orientandos" class="font-display text-xl font-bold text-primary">
-          Orientandos atuais
-        </h2>
+        <div class="flex items-start justify-between gap-2">
+          <h2 id="titulo-orientandos" class="font-display text-xl font-bold text-primary">
+            Orientandos atuais
+          </h2>
+          {% ajuda "orientandos" %}
+        </div>
         <p class="mt-2 text-sm text-base-content/80">
           Alunos que você orienta em TCC I ou TCC II, de qualquer semestre,
           enquanto a orientação não chegar a um status final.
@@ -169,9 +179,12 @@
 
     <section aria-labelledby="titulo-criar-orientacao"
              class="min-w-0 rounded-box bg-base-100 p-6 shadow-sm">
-      <h2 id="titulo-criar-orientacao" class="font-display text-xl font-semibold">
-        Criar nova orientação
-      </h2>
+      <div class="flex items-start justify-between gap-2">
+        <h2 id="titulo-criar-orientacao" class="font-display text-xl font-semibold">
+          Criar nova orientação
+        </h2>
+        {% ajuda "criar_orientacao" %}
+      </div>
       <p class="mt-2 text-sm text-base-content/80">
         Para alunos com orientador já definido fora da candidatura normal (equivalência,
         transferência ou TCC I concluído fora deste sistema).

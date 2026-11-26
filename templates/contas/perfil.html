@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ajuda %}
 
 {% block titulo %} · Meu perfil{% endblock %}
 
@@ -24,7 +25,10 @@
   {% endcomment %}
   <article class="mx-auto max-w-xl rounded-box bg-base-100 p-6 shadow-sm"
            x-data="{ editando: {% if formulario.errors %}true{% else %}false{% endif %} }">
-    <h1 class="font-display text-2xl font-bold text-primary">Meu perfil</h1>
+    <div class="flex items-start justify-between gap-2">
+      <h1 class="font-display text-2xl font-bold text-primary">Meu perfil</h1>
+      {% ajuda "perfil" %}
+    </div>
 
     <div x-show="!editando" class="mt-6">
       <div class="flex items-center gap-4">

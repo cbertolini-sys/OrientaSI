@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ajuda %}
 
 {% block titulo %} · Linha do tempo{% endblock %}
 
@@ -28,9 +29,12 @@
 
 {% block conteudo %}
   <article class="mx-auto max-w-3xl">
-    <h1 class="font-display text-2xl font-bold text-primary">
-      Linha do tempo de {{ aluno.nome_completo }}
-    </h1>
+    <div class="flex items-start justify-between gap-2">
+      <h1 class="font-display text-2xl font-bold text-primary">
+        Linha do tempo de {{ aluno.nome_completo }}
+      </h1>
+      {% ajuda "linha_do_tempo" perfil=perfil_ajuda %}
+    </div>
 
     {% if not tcc_i and not tcc_ii %}
       <p class="mt-4 text-base-content/80">Este aluno ainda não tem nenhum projeto de TCC.</p>
@@ -38,7 +42,10 @@
 
     {% if tcc_i %}
       <section aria-labelledby="titulo-tcc-i" class="mt-8">
-        <h2 id="titulo-tcc-i" class="font-display text-xl font-bold text-primary">TCC I</h2>
+        <div class="flex items-start justify-between gap-2">
+          <h2 id="titulo-tcc-i" class="font-display text-xl font-bold text-primary">TCC I</h2>
+          {% ajuda "linha_tcc_i" perfil=tcc_i.perfil_ajuda %}
+        </div>
         <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-base-content/80">
           <span class="badge badge-primary badge-sm">{{ tcc_i.get_status_display }}</span>
           Orientador: {{ tcc_i.orientador.nome_completo }}
@@ -50,7 +57,10 @@
 
     {% if tcc_ii %}
       <section aria-labelledby="titulo-tcc-ii" class="mt-10">
-        <h2 id="titulo-tcc-ii" class="font-display text-xl font-bold text-primary">TCC II</h2>
+        <div class="flex items-start justify-between gap-2">
+          <h2 id="titulo-tcc-ii" class="font-display text-xl font-bold text-primary">TCC II</h2>
+          {% ajuda "linha_tcc_ii" perfil=tcc_ii.perfil_ajuda %}
+        </div>
         <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-base-content/80">
           <span class="badge badge-primary badge-sm">{{ tcc_ii.get_status_display }}</span>
           Orientador: {{ tcc_ii.orientador.nome_completo }}
@@ -78,7 +88,10 @@
         reabrir o TCC I e o caminho pro TCC II continua real.
       {% endcomment %}
       <section aria-labelledby="titulo-tcc-ii" class="mt-10">
-        <h2 id="titulo-tcc-ii" class="font-display text-xl font-bold text-primary">TCC II</h2>
+        <div class="flex items-start justify-between gap-2">
+          <h2 id="titulo-tcc-ii" class="font-display text-xl font-bold text-primary">TCC II</h2>
+          {% ajuda "linha_tcc_ii" perfil=perfil_ajuda %}
+        </div>
         <p class="mt-1 text-sm text-base-content/70">Ainda não criado.</p>
         <ol class="fluxograma mt-4">
           {% for titulo in tcc_ii_passos_futuros %}

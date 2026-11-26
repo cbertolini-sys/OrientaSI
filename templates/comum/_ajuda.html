@@ -1,0 +1,24 @@
+{% comment %}
+  Ajuda do card (apps/comum/ajuda.py, tag `ajuda`). <details>/<summary> abre
+  e fecha por clique, toque, Enter e Espaço sem script; o Alpine só
+  acrescenta Esc (devolvendo o foco ao botão) e clique fora. Sem
+  role="tooltip": esse papel é para dica de hover, não interativa. Largura
+  limitada para nunca rolar na horizontal em 360px.
+{% endcomment %}
+<details class="ajuda relative shrink-0" x-data
+         @keydown.escape.prevent="$el.open = false; $refs.botao.focus()"
+         @click.outside="$el.open = false">
+  <summary x-ref="botao"
+           class="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-full [&::-webkit-details-marker]:hidden">
+    <span aria-hidden="true"
+          class="flex h-7 w-7 items-center justify-center rounded-full border-2 border-primary text-sm font-bold text-primary">?</span>
+    <span class="sr-only">Ajuda: {{ titulo }}</span>
+  </summary>
+  <div id="ajuda-{{ chave }}"
+       class="absolute right-0 z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-box border border-base-300 bg-base-100 p-4 text-left text-sm font-normal text-base-content shadow-lg">
+    <p class="font-semibold text-primary">{{ titulo }}</p>
+    <ul class="mt-2 list-disc space-y-1 pl-5">
+      {% for item in itens %}<li>{{ item }}</li>{% endfor %}
+    </ul>
+  </div>
+</details>

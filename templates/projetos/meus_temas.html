@@ -1,9 +1,13 @@
 {% extends "base.html" %}
+{% load ajuda %}
 
 {% block titulo %} · Meus temas{% endblock %}
 
 {% block conteudo %}
-  <h1 class="font-display text-2xl font-bold text-primary">Meus temas</h1>
+  <div class="flex items-start justify-between gap-2">
+    <h1 class="font-display text-2xl font-bold text-primary">Meus temas</h1>
+    {% ajuda "meus_temas" %}
+  </div>
   <p class="mt-2">
     Cadastre os temas de TCC que você oferece. Só áreas que você já declarou no seu
     <a href="{% url 'contas:perfil' %}" class="link">perfil</a> aparecem no formulário.
@@ -21,7 +25,10 @@
   {% endcomment %}
   <div class="mt-6 grid gap-6 lg:grid-cols-[3fr_2fr] lg:items-start">
     <section aria-labelledby="titulo-temas" class="min-w-0 rounded-box bg-base-100 p-6 shadow-sm">
-      <h2 id="titulo-temas" class="font-display text-xl font-semibold">Temas cadastrados</h2>
+      <div class="flex items-start justify-between gap-2">
+        <h2 id="titulo-temas" class="font-display text-xl font-semibold">Temas cadastrados</h2>
+        {% ajuda "temas_cadastrados" %}
+      </div>
       {% if temas %}
         <ul class="mt-4 space-y-3">
           {% for tema in temas %}
@@ -149,7 +156,10 @@
     </section>
 
     <section aria-labelledby="titulo-novo-tema" class="min-w-0 rounded-box bg-base-100 p-6 shadow-sm">
-      <h2 id="titulo-novo-tema" class="font-display text-xl font-semibold">Novo tema</h2>
+      <div class="flex items-start justify-between gap-2">
+        <h2 id="titulo-novo-tema" class="font-display text-xl font-semibold">Novo tema</h2>
+        {% ajuda "novo_tema" %}
+      </div>
       <form method="post" class="mt-4 space-y-4" novalidate>
         {% csrf_token %}
 

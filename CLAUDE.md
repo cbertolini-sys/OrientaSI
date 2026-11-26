@@ -265,6 +265,17 @@ não são afetados por esta regra, só o que aparece na UI.
    * Interface 100% responsiva para telas mobile e desktop, sem rolagem
      horizontal a partir de 360px.
    * Áreas clicáveis com dimensões mínimas de 44x44px.
+3. **Ajuda em todo card (pedido explícito do usuário, 2026-11-26):** todo
+   título de card das telas logadas (`<h1>` e `<h2 id="titulo-...">`) é
+   seguido por `{% ajuda "chave" %}` — botão "?" (`<details>`/`<summary>`,
+   Esc e clique fora via Alpine) que abre o resumo das regras da tela.
+   Textos em `apps/comum/ajuda.py`, por perfil nas telas compartilhadas
+   (sempre com `padrao`), com os números vindos das constantes
+   (`LIMITE_PADRAO_VAGAS`, `PRAZO_RESPOSTA_DIAS` etc.), nunca escritos à
+   mão. `tests/test_ajuda.py` reprova card novo sem ajuda e chave sem
+   texto; as exceções (telas públicas, login, recuperação de senha,
+   convite, e-mails, ata em PDF) ficam listadas lá. Mudou uma regra de
+   negócio? Atualize o texto de ajuda correspondente.
 
 ---
 

@@ -1,10 +1,14 @@
 {% extends "base.html" %}
+{% load ajuda %}
 
 {% block titulo %} · Pedir ajuste{% endblock %}
 
 {% block conteudo %}
   <article class="mx-auto max-w-xl rounded-box bg-base-100 p-6 shadow-sm">
-    <h1 class="font-display text-2xl font-bold text-primary">Pedir ajuste</h1>
+    <div class="flex items-start justify-between gap-2">
+      <h1 class="font-display text-2xl font-bold text-primary">Pedir ajuste</h1>
+      {% ajuda "pedir_ajuste" %}
+    </div>
     <p class="mt-2 text-sm text-base-content/80">
       {{ projeto.aluno.nome_completo }} vê este comentário em Meu TCC e pode reenviar o trabalho.
     </p>
