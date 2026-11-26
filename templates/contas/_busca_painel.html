@@ -1,0 +1,17 @@
+{% comment %}
+  Busca de uma aba do painel da coordenação (pedido do usuário, 2026-11-26).
+  GET no próprio painel, mantendo a aba; uma busca nova volta à página 1.
+  Espera `aba`, `busca` e `rotulo` (o que a busca procura) no contexto.
+{% endcomment %}
+<form method="get" role="search" class="mt-4 flex flex-wrap items-end gap-2">
+  <input type="hidden" name="aba" value="{{ aba }}">
+  <div class="min-w-0 flex-1">
+    <label for="busca-{{ aba }}" class="label text-sm text-base-content">{{ rotulo }}</label>
+    <input id="busca-{{ aba }}" type="search" name="q" value="{{ busca }}"
+           class="input w-full" autocomplete="off">
+  </div>
+  <button type="submit" class="btn btn-primary">Buscar</button>
+  {% if busca %}
+    <a href="?aba={{ aba }}" class="btn btn-ghost">Limpar</a>
+  {% endif %}
+</form>

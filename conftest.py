@@ -1420,6 +1420,23 @@ ROTAS = [
         fabrica_usuario=cria_coordenador_para_rotas,
         h1="Painel da coordenação",
     ),
+    # Painel em abas (pedido do usuário, 2026-11-26): cada aba é uma página
+    # com conteúdo próprio, então as suítes transversais medem as três, não
+    # só a aba padrão (Professores).
+    Rota(
+        "/painel/?aba=alunos",
+        "form",
+        fabrica_usuario=cria_coordenador_para_rotas,
+        h1="Painel da coordenação",
+        persona="aba-alunos",
+    ),
+    Rota(
+        "/painel/?aba=convites",
+        "form",
+        fabrica_usuario=cria_coordenador_para_rotas,
+        h1="Painel da coordenação",
+        persona="aba-convites",
+    ),
     # `fabrica_usuario` trocada de `cria_professor_para_rotas` para
     # `cria_professor_com_tema_para_rotas` no acréscimo de escopo da T7:
     # a fábrica antiga não cria nenhum `Tema`, e a suíte inteira media a

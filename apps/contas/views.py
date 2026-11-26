@@ -2,8 +2,10 @@ from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -147,6 +149,26 @@ def perfil(request):
     return render(request, "contas/perfil.html", contexto)
 
 
+ABAS_DO_PAINEL = ("professores", "alunos", "convites")
+ITENS_POR_PAGINA_NO_PAINEL = 20
+ROTULOS_DAS_ABAS = {"professores": "Professores", "alunos": "Alunos", "convites": "Convites"}
+
+
+def _volta_ao_painel(request):
+    """Depois de Promover, Revogar ou Reenviar, volta para a mesma aba, busca e
+    página do painel (campo `voltar` dos formulários). Só aceita um endereço
+    do próprio painel, neste site; qualquer outro (externo, ou outra tela)
+    vira o painel na aba padrão."""
+    destino = request.POST.get("voltar", "")
+    painel = reverse("contas:painel")
+    if (
+        url_has_allowed_host_and_scheme(destino, allowed_hosts={request.get_host()})
+        and destino.split("?", 1)[0] == painel
+    ):
+        return redirect(destino)
+    return redirect(painel)
+
+
 @login_required
 def painel(request):
     """Painel da coordenação: envio de convites e a interface das duas regras
@@ -184,30 +206,44 @@ def painel(request):
             formulario.add_error("email", erro.messages[0])
         else:
             messages.success(request, "Convite enviado.")
-            return redirect("contas:painel")
+            return redirect(f"{reverse('contas:painel')}?aba=convites")
 
-    coordenadores = services.coordenadores()
+    # Abas, busca e paginação (pedido do usuário, 2026-11-26): cada aba tem
+    # endereço próprio (`?aba=`), funciona sem JavaScript e mantém busca e
+    # página no endereço. As listas e a busca vêm do serviço; a view só
+    # escolhe a aba e pagina. Aba inválida ou ausente cai em Professores;
+    # `get_page` trata página inválida (primeira) e fora do intervalo (última).
+    aba = request.GET.get("aba")
+    if aba not in ABAS_DO_PAINEL:
+        aba = "professores"
+    busca = request.GET.get("q", "").strip()
+    listas = {
+        "professores": services.professores_para_painel,
+        "alunos": services.alunos_sem_tcc_ii_concluido,
+        "convites": services.convites_pendentes,
+    }
+    pagina = Paginator(listas[aba](busca), ITENS_POR_PAGINA_NO_PAINEL).get_page(
+        request.GET.get("pagina")
+    )
     return render(
         request,
         "contas/painel_coordenacao.html",
         {
             "formulario": formulario,
-            "convites": services.convites_recentes(),
-            # As listas vêm do SERVIÇO, não de um filtro escrito aqui
-            # (achado da revisão final): quem conta como coordenador e quem
-            # pode ser promovido é regra de negócio (CLAUDE.md, regra 4), e
-            # enquanto a view tinha a sua própria versão do filtro, a tela
-            # anunciava "Coordenadores (3 de 4)" e o serviço recusava a
-            # promoção pelo teto de 4. Mesma origem, mesma contagem.
-            # `Usuario.Meta.ordering = ["nome_completo"]` já ordena; sem
-            # order_by explícito aqui de propósito, para não duplicar o que
-            # o model já garante.
-            "professores": services.professores_para_painel(),
+            "aba": aba,
+            "busca": busca,
+            "pagina": pagina,
+            "abas_do_painel": [
+                (nome, ROTULOS_DAS_ABAS[nome], lista().count()) for nome, lista in listas.items()
+            ],
+            # Quem conta como coordenador e quem pode ser promovido é regra
+            # de negócio (CLAUDE.md, regra 4): mesma origem do serviço que
+            # aplica o teto, para a tela nunca anunciar uma vaga que o
+            # serviço recusaria (achado da revisão final).
             "candidatos_promocao_ids": set(
                 services.candidatos_a_coordenacao().values_list("pk", flat=True)
             ),
-            "total_coordenadores": coordenadores.count(),
-            "alunos": services.alunos_sem_tcc_ii_concluido(),
+            "total_coordenadores": services.coordenadores().count(),
             "limite": services.LIMITE_COORDENADORES,
         },
     )
@@ -263,7 +299,7 @@ def reenviar(request):
         messages.error(request, erro.messages[0])
     else:
         messages.success(request, f"Convite reenviado para {convite.email}.")
-    return redirect("contas:painel")
+    return _volta_ao_painel(request)
 
 
 @login_required
@@ -293,7 +329,7 @@ def promover(request):
         messages.error(request, erro.messages[0])
     else:
         messages.success(request, f"{alvo.nome_completo} agora é coordenador(a).")
-    return redirect("contas:painel")
+    return _volta_ao_painel(request)
 
 
 @login_required
@@ -316,7 +352,7 @@ def revogar(request):
         messages.error(request, erro.messages[0])
     else:
         messages.success(request, f"A coordenação de {alvo.nome_completo} foi revogada.")
-    return redirect("contas:painel")
+    return _volta_ao_painel(request)
 
 
 @require_POST

@@ -1,0 +1,20 @@
+{% comment %}
+  Paginação de uma aba do painel da coordenação (20 por página). `querystring`
+  (tag nativa do Django) mantém aba e busca e troca só `pagina`. Sem botões
+  quando cabe tudo numa página.
+{% endcomment %}
+{% if pagina.paginator.num_pages > 1 %}
+  <nav aria-label="Paginação" class="mt-4 flex flex-wrap items-center justify-between gap-2">
+    {% if pagina.has_previous %}
+      <a href="{% querystring pagina=pagina.previous_page_number %}" class="btn btn-outline btn-sm">Anterior</a>
+    {% else %}
+      <span></span>
+    {% endif %}
+    <span class="text-sm text-base-content/80">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}
+      <a href="{% querystring pagina=pagina.next_page_number %}" class="btn btn-outline btn-sm">Próxima</a>
+    {% else %}
+      <span></span>
+    {% endif %}
+  </nav>
+{% endif %}

@@ -528,7 +528,7 @@ def test_painel_oferece_reenvio_para_convite_pendente(client):
     _convite_pendente(coordenadora)
     client.force_login(coordenadora)
 
-    html = client.get(reverse("contas:painel")).content.decode()
+    html = client.get(reverse("contas:painel"), {"aba": "convites"}).content.decode()
 
     assert reverse("contas:reenviar") in html
     assert "Reenviar convite" in html
@@ -544,7 +544,7 @@ def test_painel_nao_oferece_reenvio_para_convite_ja_aceito(client):
     convite.save(update_fields=["usado_em"])
     client.force_login(coordenadora)
 
-    html = client.get(reverse("contas:painel")).content.decode()
+    html = client.get(reverse("contas:painel"), {"aba": "convites"}).content.decode()
 
     assert "Reenviar convite" not in html
 
@@ -561,7 +561,7 @@ def test_convite_aceito_sai_da_lista_de_convites_do_painel(client):
     _convite_pendente(coordenadora, email="ainda-pendente@ufsm.br", token_hash="b" * 64)
     client.force_login(coordenadora)
 
-    html = client.get(reverse("contas:painel")).content.decode()
+    html = client.get(reverse("contas:painel"), {"aba": "convites"}).content.decode()
 
     assert "ja-aceito@ufsm.br" not in html
     assert "ainda-pendente@ufsm.br" in html
@@ -717,12 +717,14 @@ def test_painel_lista_professores_e_alunos_pendentes(client):
     aluno = _cria_aluno(4, "Aluno Pendente Painel")
     client.force_login(coordenadora)
 
+    # Painel em abas (pedido do usuário, 2026-11-26): cada lista na sua aba.
     html = client.get(reverse("contas:painel")).content.decode()
+    html_alunos = client.get(reverse("contas:painel"), {"aba": "alunos"}).content.decode()
 
     assert "Professores" in html
     assert "Alunos" in html
     assert coordenadora.nome_completo in html
-    assert aluno.nome_completo in html
+    assert aluno.nome_completo in html_alunos
 
 
 @pytest.mark.django_db
@@ -735,6 +737,6 @@ def test_painel_nao_lista_aluno_que_concluiu_tcc_ii(client):
     _cria_projeto(concluiu, Projeto.TCC_II, Projeto.CONCLUIDO, orientador)
     client.force_login(coordenadora)
 
-    html = client.get(reverse("contas:painel")).content.decode()
+    html = client.get(reverse("contas:painel"), {"aba": "alunos"}).content.decode()
 
     assert concluiu.nome_completo not in html

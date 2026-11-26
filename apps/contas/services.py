@@ -4,7 +4,7 @@ import secrets
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from apps.contas import permissions
@@ -50,7 +50,7 @@ def coordenadores():
     return Usuario.objects.filter(is_coordenador=True)
 
 
-def professores_para_painel():
+def professores_para_painel(busca=""):
     """Todos os professores com `PerfilProfessor`, para a coluna
     "Professores" do painel da coordenação (pedido explícito do usuário,
     refatoração do painel em duas colunas) — dobra as antigas seções
@@ -68,11 +68,21 @@ def professores_para_painel():
     só nome/e-mail/`is_coordenador`/`is_active`, nada que dependa do
     perfil. Não filtra por `is_active`, mesmo motivo de `coordenadores()`
     acima: uma conta desativada continua aparecendo, porque senão a
-    coordenação não teria como vê-la ou agir sobre ela pela tela."""
-    return Usuario.objects.filter(papel=Usuario.PROFESSOR)
+    coordenação não teria como vê-la ou agir sobre ela pela tela.
+
+    `busca` (aba Professores com busca, pedido do usuário, 2026-11-26): nome,
+    e-mail ou SIAPE, sem diferenciar maiúsculas (acentos ainda diferenciam)."""
+    professores = Usuario.objects.filter(papel=Usuario.PROFESSOR)
+    if busca:
+        professores = professores.filter(
+            Q(nome_completo__icontains=busca)
+            | Q(email__icontains=busca)
+            | Q(perfil_professor__siape__icontains=busca)
+        )
+    return professores
 
 
-def alunos_sem_tcc_ii_concluido():
+def alunos_sem_tcc_ii_concluido(busca=""):
     """Alunos que ainda não concluíram o TCC II, para a coluna "Alunos" do
     painel da coordenação (pedido explícito do usuário: "uma vez o aluno
     concluído o TCC II ele sai dessa lista"). "Concluído" é o status EXATO
@@ -93,11 +103,20 @@ def alunos_sem_tcc_ii_concluido():
     concluiram_tcc_ii = Projeto.objects.filter(
         etapa=Projeto.TCC_II, status=Projeto.CONCLUIDO
     ).values("aluno_id")
-    return (
+    alunos = (
         Usuario.objects.filter(papel=Usuario.ALUNO)
         .exclude(pk__in=concluiram_tcc_ii)
         .select_related("perfil_aluno")
     )
+    # `busca` (aba Alunos, pedido do usuário, 2026-11-26): nome, e-mail ou
+    # matrícula, sem diferenciar maiúsculas.
+    if busca:
+        alunos = alunos.filter(
+            Q(nome_completo__icontains=busca)
+            | Q(email__icontains=busca)
+            | Q(perfil_aluno__matricula__icontains=busca)
+        )
+    return alunos
 
 
 def areas_agrupadas_por_area():
@@ -123,33 +142,21 @@ def areas_agrupadas_por_area():
     )
 
 
-# Quantos convites recentes o painel mostra (achado L13 da auditoria,
-# 2026-09-22): antes, `views.painel` fazia essa consulta direto — o único
-# dos cinco blocos do painel não vindo do serviço, com um "50" solto sem
-# nome, sem `settings`, e sem ordenação explícita (dependia só de
-# `Convite.Meta.ordering`, correto mas implícito).
-LIMITE_CONVITES_NO_PAINEL = 50
-
-
-def convites_recentes():
-    """Os `LIMITE_CONVITES_NO_PAINEL` convites mais recentes ainda não
-    aceitos, para a lista de "Convites enviados" do painel da coordenação —
-    mesmo padrão das outras quatro listas da tela
-    (`coordenadores`/`professores_para_painel`/`alunos_sem_tcc_ii_concluido`/
-    `candidatos_a_coordenacao`), todas servidas pela camada de serviço, não
-    filtradas ad-hoc em `views.py` (CLAUDE.md, regra 4).
+def convites_pendentes(busca=""):
+    """Convites ainda não aceitos, do mais recente ao mais antigo, para a aba
+    Convites do painel da coordenação. Servido pela camada de serviço, como
+    as outras listas da tela (CLAUDE.md, regra 4).
 
     `usado_em__isnull=True` (pedido do usuário, 2026-09-22): assim que o
-    convite é aceito, o aluno/professor já aparece nas próprias listas do
-    painel (`professores_para_painel`/`alunos_sem_tcc_ii_concluido`) — ficar
-    listado aqui também, como "Aceito", só duplicava a mesma pessoa em duas
-    seções da mesma tela sem nenhuma ação nova disponível (o botão de
-    reenvio já era escondido para ele)."""
-    return (
-        Convite.objects.filter(usado_em__isnull=True)
-        .select_related("criado_por")
-        .order_by("-criado_em")[:LIMITE_CONVITES_NO_PAINEL]
-    )
+    convite é aceito, a pessoa já aparece na aba Professores ou Alunos;
+    listá-la aqui também só duplicava. Era `convites_recentes`, com corte
+    fixo de 50 (`LIMITE_CONVITES_NO_PAINEL`, achado L13 da auditoria); o
+    corte saiu quando o painel ganhou paginação (pedido do usuário,
+    2026-11-26), e `busca` filtra pelo e-mail."""
+    convites = Convite.objects.filter(usado_em__isnull=True).select_related("criado_por")
+    if busca:
+        convites = convites.filter(email__icontains=busca)
+    return convites.order_by("-criado_em")
 
 
 def candidatos_a_coordenacao():

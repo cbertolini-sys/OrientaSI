@@ -41,7 +41,7 @@
           <td>
             {% comment %}
               `Aceito` não é mais um caso possível aqui (pedido do usuário,
-              2026-09-22): `services.convites_recentes` já filtra
+              2026-09-22): `services.convites_pendentes` já filtra
               `usado_em__isnull=True` — assim que o convite é aceito, o
               aluno/professor sai desta lista (aparece nas próprias listas
               de professores/alunos do painel em vez disso). Sobram só
@@ -67,6 +67,7 @@
             <form method="post" action="{% url 'contas:reenviar' %}" class="mt-2">
               {% csrf_token %}
               <input type="hidden" name="convite_id" value="{{ convite.pk }}">
+              <input type="hidden" name="voltar" value="{{ request.get_full_path }}">
               <button type="submit" class="btn btn-primary"
                       aria-label="Reenviar convite: {{ convite.email }}">
                 Reenviar convite
