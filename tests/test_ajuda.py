@@ -118,13 +118,61 @@ def test_tag_escolhe_o_texto_pelo_papel_do_usuario():
     assert "<details" in html and "<summary" in html
 
 
+class _Projeto:
+    """Só os dois ids que a tag compara: a tag não carrega `aluno`/`orientador`
+    (revisão /simplify: sem consulta extra por card)."""
+
+    def __init__(self, aluno_id, orientador_id):
+        self.aluno_id, self.orientador_id = aluno_id, orientador_id
+
+
 @pytest.mark.django_db
-def test_tag_aceita_perfil_explicito():
+def test_tag_decide_o_perfil_pelo_projeto():
     professor = Usuario.objects.create_user(
         email="p@ufsm.br", password="x", nome_completo="P", cpf="98765432100"
     )
-    html = _render('{% ajuda "linha_tcc_i" perfil="orientador" %}', professor)
-    assert "Aprove a versão" in html
+    aluno = Usuario.objects.create_user(
+        email="a2@ufsm.br",
+        password="x",
+        nome_completo="A",
+        cpf="52998224725",
+        papel=Usuario.ALUNO,
+    )
+    projeto = _Projeto(aluno_id=aluno.pk, orientador_id=professor.pk)
+    texto = '{% ajuda "linha_tcc_i" projeto=projeto %}'
+
+    def render(usuario, projeto_do_card):
+        return Template("{% load ajuda %}" + texto).render(
+            Context({"user": usuario, "projeto": projeto_do_card})
+        )
+
+    assert "Aprove a versão" in render(professor, projeto)  # orientador
+    assert "Ata aprovada pela SUGRAD" in render(aluno, projeto)  # aluno
+    outro = _Projeto(aluno_id=aluno.pk, orientador_id=-1)
+    assert "A banca dá Aprovado ou Reprovado" in render(professor, outro)  # padrao
+
+
+@pytest.mark.django_db
+def test_titulo_da_linha_do_tempo_vale_para_o_orientador_de_qualquer_etapa():
+    """O "?" do título da Linha do tempo cobre TCC I e TCC II, que podem ter
+    orientadores diferentes (`trocar_orientador`): quem orienta QUALQUER uma
+    das etapas vê o texto de orientador (achado da revisão de código)."""
+    orientador_tcc_i = Usuario.objects.create_user(
+        email="p1@ufsm.br", password="x", nome_completo="P1", cpf="98765432100"
+    )
+    aluno = Usuario.objects.create_user(
+        email="a3@ufsm.br",
+        password="x",
+        nome_completo="A",
+        cpf="52998224725",
+        papel=Usuario.ALUNO,
+    )
+    tcc_i = _Projeto(aluno_id=aluno.pk, orientador_id=orientador_tcc_i.pk)
+    tcc_ii = _Projeto(aluno_id=aluno.pk, orientador_id=-1)
+    html = Template('{% load ajuda %}{% ajuda "linha_do_tempo" projeto=projetos %}').render(
+        Context({"user": orientador_tcc_i, "projetos": [tcc_i, tcc_ii]})
+    )
+    assert "Aja no passo destacado" in html
 
 
 # --- O "sempre": todo título de card tem ajuda --------------------------------
@@ -211,36 +259,26 @@ def test_balao_abre_esc_fecha_e_devolve_o_foco(page, live_server, autentica_no_n
     assert not balao.is_visible()
 
 
-# --- CSS sempre atualizado em desenvolvimento ---------------------------------
+# --- Estáticos sempre atualizados em desenvolvimento -------------------------
 #
 # Relato do usuário (2026-11-26): o "?" "não ficou laranja e aparece embaixo do
 # título". O CSS compilado estava certo; o navegador reaproveitava o
-# orientasi.css antigo, porque o servidor de desenvolvimento não manda
-# Cache-Control. A URL passa a levar a data de modificação do arquivo.
+# orientasi.css antigo, porque o `runserver` servia os estáticos sem
+# Cache-Control, por fora do WhiteNoise. A correção é na raiz (revisão
+# /simplify): o WhiteNoise serve os estáticos também em desenvolvimento, com
+# max-age=0, e o navegador revalida TODO arquivo, sem `?v=` em URL nenhuma.
 
 
-def _renderiza_estatico(caminho):
-    return Template("{% load estaticos %}{% estatico_versionado '" + caminho + "' %}").render(
-        Context({})
-    )
+def test_desenvolvimento_serve_estaticos_sem_cache_velho():
+    from conftest import carrega_settings
+
+    dev = carrega_settings(AMBIENTE="dev")
+    apps = list(dev.INSTALLED_APPS)
+    assert apps.index("whitenoise.runserver_nostatic") < apps.index("django.contrib.staticfiles")
+    assert dev.WHITENOISE_MAX_AGE == 0
 
 
-def test_css_leva_a_versao_do_arquivo_em_desenvolvimento(settings):
-    import os
-
-    from django.contrib.staticfiles import finders
-
-    settings.DEBUG = True
-    arquivo = finders.find("css/entrada.css")
-    url = _renderiza_estatico("css/entrada.css")
-    assert url == f"/static/css/entrada.css?v={int(os.path.getmtime(arquivo))}"
-
-
-def test_css_sem_versao_fora_de_desenvolvimento(settings):
-    settings.DEBUG = False
-    assert _renderiza_estatico("css/entrada.css") == "/static/css/entrada.css"
-
-
-def test_base_usa_o_css_versionado():
+def test_base_nao_depende_de_versao_manual_na_url():
     base = (TEMPLATES / "base.html").read_text()
-    assert "{% estatico_versionado 'css/orientasi.css' %}" in base
+    assert "?v=" not in base
+    assert "estatico_versionado" not in base

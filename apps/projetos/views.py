@@ -98,7 +98,7 @@ def meus_temas(request):
         formulario = FormularioTema(professor=professor)
 
     # Lista principal e histórico, cada tema com seus orientandos e
-    # candidaturas (e `num_opcoes`/`num_projetos`, que decidem o Excluir):
+    # candidaturas (e `tem_associados`, que decide o Excluir):
     # tudo montado no serviço (pedido do usuário, 2026-11-26).
     temas, temas_historico = services.temas_do_professor_com_associados(professor)
     return render(
@@ -1051,14 +1051,6 @@ def linha_do_tempo(request, projeto_id):
     for p in existentes:
         p.ata_ativa = p.atas.select_related("revisao").order_by("-gerada_em").first()
         p.pode_agir = request.user == p.orientador
-        # Texto da ajuda do card (botão "?", apps/comum/ajuda.py) por projeto:
-        # TCC I e TCC II podem ter orientadores diferentes (`trocar_orientador`).
-        # Coordenação (nem aluno nem orientador) cai no texto `padrao`.
-        p.perfil_ajuda = (
-            "aluno"
-            if request.user == p.aluno
-            else "orientador" if request.user == p.orientador else None
-        )
         p.enviou_trabalho = hasattr(p, "submissao")
         p.pronto_para_aprovar = True
     if tcc_ii is not None:
@@ -1118,13 +1110,9 @@ def linha_do_tempo(request, projeto_id):
             "tcc_i": tcc_i,
             "tcc_ii": tcc_ii,
             "eh_aluno": request.user == projeto.aluno,
-            "perfil_ajuda": (
-                "aluno"
-                if request.user == projeto.aluno
-                else (
-                    "orientador" if any(request.user == p.orientador for p in existentes) else None
-                )
-            ),
+            # Para o "?" do título (cobre as duas etapas, que podem ter
+            # orientadores diferentes): ver `apps/comum/templatetags/ajuda.py`.
+            "projetos_existentes": existentes,
             # Só usado pelo template quando `tcc_i` existe, `tcc_ii` ainda
             # não, e `tcc_i.status != "CANCELADO"` — a mesma sequência de
             # títulos de `templates/projetos/_linha_do_tempo_etapas.html`,

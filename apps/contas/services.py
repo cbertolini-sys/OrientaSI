@@ -519,10 +519,14 @@ def usuarios_para_seletor_local():
     em "Professores": cada pessoa uma vez, no perfil que mais muda as telas.
     Inativos ficam de fora — a view recusa entrar como eles (404).
     """
-    ativos = Usuario.objects.filter(is_active=True).order_by("nome_completo", "email")
+    # Coordenação e Professores vêm das MESMAS funções que o painel usa
+    # (`coordenadores`, `candidatos_a_coordenacao`): se a regra de quem é o
+    # quê mudar, o seletor acompanha (revisão /simplify, 2026-11-26).
+    ativos = Usuario.objects.filter(is_active=True)
+    ordem = ("nome_completo", "email")
     return [
-        ("Coordenação", list(ativos.filter(is_coordenador=True))),
-        ("Professores", list(ativos.filter(papel=Usuario.PROFESSOR, is_coordenador=False))),
-        ("Alunos", list(ativos.filter(papel=Usuario.ALUNO))),
-        ("SUGRAD", list(ativos.filter(papel=Usuario.SUGRAD))),
+        ("Coordenação", list(coordenadores().filter(is_active=True).order_by(*ordem))),
+        ("Professores", list(candidatos_a_coordenacao().order_by(*ordem))),
+        ("Alunos", list(ativos.filter(papel=Usuario.ALUNO).order_by(*ordem))),
+        ("SUGRAD", list(ativos.filter(papel=Usuario.SUGRAD).order_by(*ordem))),
     ]

@@ -16,14 +16,12 @@ class FormularioBanca(MisturaAcessibilidadeFormulario, forms.Form):
     data_hora = forms.DateTimeField(
         label="Data e hora",
         widget=forms.DateTimeInput(
-            attrs={"class": "input w-full", "type": "datetime-local"},
+            attrs={"type": "datetime-local"},
             format="%Y-%m-%dT%H:%M",
         ),
         input_formats=["%Y-%m-%dT%H:%M"],
     )
-    local = forms.CharField(
-        label="Local", max_length=200, widget=forms.TextInput(attrs={"class": "input w-full"})
-    )
+    local = forms.CharField(label="Local", max_length=200, widget=forms.TextInput())
     membro_1_professor = forms.ModelChoiceField(
         label="1º membro: professor (deixe em branco se for externo)",
         queryset=PerfilProfessor.objects.select_related("usuario").order_by(
@@ -36,7 +34,7 @@ class FormularioBanca(MisturaAcessibilidadeFormulario, forms.Form):
         label="1º membro: nome, se for externo",
         max_length=200,
         required=False,
-        widget=forms.TextInput(attrs={"class": "input w-full"}),
+        widget=forms.TextInput(),
     )
     membro_2_professor = forms.ModelChoiceField(
         label="2º membro: professor (deixe em branco se for externo)",
@@ -50,7 +48,7 @@ class FormularioBanca(MisturaAcessibilidadeFormulario, forms.Form):
         label="2º membro: nome, se for externo",
         max_length=200,
         required=False,
-        widget=forms.TextInput(attrs={"class": "input w-full"}),
+        widget=forms.TextInput(),
     )
 
     def __init__(self, *args, orientador=None, **kwargs):
@@ -117,7 +115,7 @@ class FormularioResultadoBanca(MisturaAcessibilidadeFormulario, forms.Form):
         decimal_places=1,
         min_value=0,
         max_value=10,
-        widget=forms.NumberInput(attrs={"class": "input w-full", "step": "0.1"}),
+        widget=forms.NumberInput(attrs={"step": "0.1"}),
     )
     resultado = forms.ChoiceField(
         label="Resultado",

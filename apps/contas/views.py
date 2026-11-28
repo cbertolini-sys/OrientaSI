@@ -6,9 +6,9 @@ from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from apps.comum.redirecionamento import destino_seguro
 from apps.contas import permissions, services
 from apps.contas.forms import (
     FormularioAlunoConvidado,
@@ -149,24 +149,23 @@ def perfil(request):
     return render(request, "contas/perfil.html", contexto)
 
 
-ABAS_DO_PAINEL = ("professores", "alunos", "convites")
+# Abas do painel da coordenação, na ordem da tela: nome no endereço
+# (`?aba=`) -> (rótulo, serviço que lista com busca). Fonte única: validar a
+# aba, montar os links com totais e escolher a lista saem todos daqui.
+ABAS_DO_PAINEL = {
+    "professores": ("Professores", services.professores_para_painel),
+    "alunos": ("Alunos", services.alunos_sem_tcc_ii_concluido),
+    "convites": ("Convites", services.convites_pendentes),
+}
 ITENS_POR_PAGINA_NO_PAINEL = 20
-ROTULOS_DAS_ABAS = {"professores": "Professores", "alunos": "Alunos", "convites": "Convites"}
 
 
 def _volta_ao_painel(request):
     """Depois de Promover, Revogar ou Reenviar, volta para a mesma aba, busca e
     página do painel (campo `voltar` dos formulários). Só aceita um endereço
-    do próprio painel, neste site; qualquer outro (externo, ou outra tela)
-    vira o painel na aba padrão."""
-    destino = request.POST.get("voltar", "")
+    do próprio painel; qualquer outro vira o painel na aba padrão."""
     painel = reverse("contas:painel")
-    if (
-        url_has_allowed_host_and_scheme(destino, allowed_hosts={request.get_host()})
-        and destino.split("?", 1)[0] == painel
-    ):
-        return redirect(destino)
-    return redirect(painel)
+    return redirect(destino_seguro(request, request.POST.get("voltar", ""), painel, prefixo=painel))
 
 
 @login_required
@@ -217,36 +216,30 @@ def painel(request):
     if aba not in ABAS_DO_PAINEL:
         aba = "professores"
     busca = request.GET.get("q", "").strip()
-    listas = {
-        "professores": services.professores_para_painel,
-        "alunos": services.alunos_sem_tcc_ii_concluido,
-        "convites": services.convites_pendentes,
-    }
-    pagina = Paginator(listas[aba](busca), ITENS_POR_PAGINA_NO_PAINEL).get_page(
+    pagina = Paginator(ABAS_DO_PAINEL[aba][1](busca), ITENS_POR_PAGINA_NO_PAINEL).get_page(
         request.GET.get("pagina")
     )
-    return render(
-        request,
-        "contas/painel_coordenacao.html",
-        {
-            "formulario": formulario,
-            "aba": aba,
-            "busca": busca,
-            "pagina": pagina,
-            "abas_do_painel": [
-                (nome, ROTULOS_DAS_ABAS[nome], lista().count()) for nome, lista in listas.items()
-            ],
-            # Quem conta como coordenador e quem pode ser promovido é regra
-            # de negócio (CLAUDE.md, regra 4): mesma origem do serviço que
-            # aplica o teto, para a tela nunca anunciar uma vaga que o
-            # serviço recusaria (achado da revisão final).
-            "candidatos_promocao_ids": set(
-                services.candidatos_a_coordenacao().values_list("pk", flat=True)
-            ),
-            "total_coordenadores": services.coordenadores().count(),
-            "limite": services.LIMITE_COORDENADORES,
-        },
-    )
+    contexto = {
+        "formulario": formulario,
+        "aba": aba,
+        "busca": busca,
+        "pagina": pagina,
+        "abas_do_painel": [
+            (nome, rotulo, lista().count()) for nome, (rotulo, lista) in ABAS_DO_PAINEL.items()
+        ],
+    }
+    if aba == "professores":
+        # Só a aba Professores mostra Promover/Revogar e a contagem de
+        # coordenadores. Quem conta como coordenador e quem pode ser
+        # promovido é regra de negócio (CLAUDE.md, regra 4): mesma origem do
+        # serviço que aplica o teto, para a tela nunca anunciar uma vaga que
+        # o serviço recusaria (achado da revisão final).
+        contexto["candidatos_promocao_ids"] = set(
+            services.candidatos_a_coordenacao().values_list("pk", flat=True)
+        )
+        contexto["total_coordenadores"] = services.coordenadores().count()
+        contexto["limite"] = services.LIMITE_COORDENADORES
+    return render(request, "contas/painel_coordenacao.html", contexto)
 
 
 def _usuario_do_post(request):
@@ -375,9 +368,4 @@ def entrar_como(request):
         login(request, usuario, backend="django.contrib.auth.backends.ModelBackend")
     else:
         logout(request)
-    destino = request.POST.get("next", "")
-    if not url_has_allowed_host_and_scheme(
-        destino, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-    ):
-        destino = "/"
-    return redirect(destino)
+    return redirect(destino_seguro(request, request.POST.get("next", ""), "/"))

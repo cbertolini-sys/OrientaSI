@@ -6,6 +6,10 @@ from apps.comum.validators import valida_extensao_imagem, valida_tamanho_arquivo
 from apps.contas.models import Area, Convite, PerfilAluno, PerfilProfessor, Usuario
 from apps.contas.validators import valida_cpf
 
+# Tipos de `<input>` que não levam a moldura `.input` do DaisyUI: marcação
+# (checkbox/radio), invisível (hidden) e arquivo (tem `.file-input`, acima).
+INPUTS_SEM_MOLDURA = {"checkbox", "radio", "hidden", "file"}
+
 
 def aplica_estilo(formulario):
     """Aplica as classes do DaisyUI a cada campo, conforme o tipo do widget.
@@ -22,13 +26,15 @@ def aplica_estilo(formulario):
             # DaisyUI 5 não usa mais o sufixo "-bordered": `.file-input` já
             # nasce com borda visível, sem modificador.
             classe = "file-input w-full"
-        elif isinstance(
-            widget, (forms.TextInput, forms.EmailInput, forms.PasswordInput, forms.URLInput)
+        elif (
+            isinstance(widget, forms.widgets.Input) and widget.input_type not in INPUTS_SEM_MOLDURA
         ):
-            # Cada um listado à parte: no Django, `EmailInput`, `PasswordInput`
-            # e `URLInput` herdam direto de `Input`, não de `TextInput` — o
-            # `URLInput` ficou de fora quando o primeiro `URLField` chegou
-            # (`FormularioSubmissao.link_editavel`) e o campo saiu sem moldura.
+            # Regra geral, não lista de tipos: no Django, `EmailInput`,
+            # `PasswordInput`, `URLInput`, `NumberInput`, `DateTimeInput`...
+            # herdam direto de `Input`, não de `TextInput`. Uma lista mantida
+            # à mão deixou o `URLInput` sem moldura quando o primeiro
+            # `URLField` chegou (`FormularioSubmissao.link_editavel`), e
+            # obrigava `NumberInput`/`DateTimeInput` a repetir a classe à mão.
             classe = "input w-full"
         else:
             classe = None

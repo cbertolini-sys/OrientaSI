@@ -1104,16 +1104,14 @@ def test_tela_mostra_confirmacao_de_excluir_quando_tema_sem_associacao(client, p
 
 
 def _aluno_associado(indice, nome):
-    from apps.contas.validators import _digito
+    from conftest import gera_cpf
 
-    base = f"{970000000 + indice:09d}"
-    d1 = _digito(base, 10)
     usuario = Usuario.objects.create_user(
         email=f"associado{indice}@ufsm.br",
         password="x",
         nome_completo=nome,
         papel=Usuario.ALUNO,
-        cpf=base + str(d1) + str(_digito(base + str(d1), 11)),
+        cpf=gera_cpf(970000000 + indice),
     )
     return PerfilAluno.objects.create(usuario=usuario, matricula=f"2026ASC{indice:04d}")
 

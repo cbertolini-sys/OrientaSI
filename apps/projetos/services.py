@@ -390,8 +390,8 @@ def temas_do_professor_com_associados(professor):
     Cada tema ganha `orientandos` — pares (nome, "TCC I, Em andamento") dos
     projetos com este tema — e `candidaturas` — pares (nome, situação) das
     opções que o citam, menos as aceitas (ver
-    `DESCRICAO_SITUACAO_PARA_O_PROFESSOR`). `num_opcoes`/`num_projetos`
-    continuam decidindo o botão Excluir (`deletar_tema`).
+    `DESCRICAO_SITUACAO_PARA_O_PROFESSOR`), e `tem_associados`, que decide o
+    botão Excluir (`deletar_tema`) e o histórico.
 
     Histórico = tema DESATIVADO que já teve aluno (orientação ou
     candidatura): na tela, sem Editar nem Excluir, só Reativar. Tema ativo
@@ -409,14 +409,11 @@ def temas_do_professor_com_associados(professor):
         ),
         Prefetch(
             "opcoes",
-            queryset=OpcaoCandidatura.objects.exclude(situacao=OpcaoCandidatura.ACEITA)
-            .select_related("candidatura__aluno__usuario")
-            .order_by("pk"),
+            queryset=OpcaoCandidatura.objects.select_related(
+                "candidatura__aluno__usuario"
+            ).order_by("pk"),
             to_attr="opcoes_do_tema",
         ),
-    ).annotate(
-        num_opcoes=Count("opcoes", distinct=True),
-        num_projetos=Count("projetos", distinct=True),
     )  # ordem padrão do Tema (mais recente primeiro), a mesma de antes
     atuais, historico = [], []
     for tema in temas:
@@ -430,12 +427,15 @@ def temas_do_professor_com_associados(professor):
         tema.candidaturas = [
             (
                 opcao.candidatura.aluno.usuario.nome_completo,
-                DESCRICAO_SITUACAO_PARA_O_PROFESSOR.get(opcao.situacao, opcao.situacao.lower()),
+                DESCRICAO_SITUACAO_PARA_O_PROFESSOR[opcao.situacao],
             )
             for opcao in tema.opcoes_do_tema
+            if opcao.situacao != OpcaoCandidatura.ACEITA
         ]
-        tem_associados = tema.num_opcoes > 0 or tema.num_projetos > 0
-        (historico if not tema.ativo and tem_associados else atuais).append(tema)
+        # Qualquer opção (inclusive a aceita) ou projeto bloqueia a exclusão
+        # (`deletar_tema`) e manda o tema desativado para o histórico.
+        tema.tem_associados = bool(tema.opcoes_do_tema or tema.projetos_do_tema)
+        (historico if not tema.ativo and tema.tem_associados else atuais).append(tema)
     return atuais, historico
 
 
@@ -694,6 +694,18 @@ def projeto_ativo_do_aluno(usuario, etapa):
     )
 
 
+def valida_editavel_arquivo_ou_link(editavel, link_editavel):
+    """Versão editável da submissão: arquivo OU link, exatamente um (pedido
+    do usuário, 2026-11-26). Fonte única da regra e das mensagens, chamada
+    por `FormularioSubmissao.clean` (para o erro aparecer antes do envio) e
+    por `enviar_submissao`; a `CheckConstraint`
+    `submissao_editavel_arquivo_xor_link` é a última barreira."""
+    if editavel and link_editavel:
+        raise ValidationError("Envie o arquivo editável ou o link, não os dois.")
+    if not editavel and not link_editavel:
+        raise ValidationError("Envie o arquivo editável ou informe um link.")
+
+
 @transaction.atomic
 def enviar_submissao(projeto, por, pdf, editavel=None, link_editavel=""):
     """Registra o envio (ou reenvio) do trabalho escrito de `projeto` (Bloco
@@ -745,12 +757,7 @@ def enviar_submissao(projeto, por, pdf, editavel=None, link_editavel=""):
     # `CheckConstraint` `submissao_editavel_arquivo_xor_link` é a última
     # barreira. Num reenvio que troca um pelo outro, o que não veio fica
     # vazio — nunca sobra um arquivo velho ao lado de um link novo.
-    if bool(editavel) == bool(link_editavel):
-        raise ValidationError(
-            "Envie o arquivo editável ou o link, não os dois."
-            if editavel
-            else "Envie o arquivo editável ou informe um link."
-        )
+    valida_editavel_arquivo_ou_link(editavel, link_editavel)
     editavel = editavel or ""
 
     submissao, criada = Submissao.objects.get_or_create(

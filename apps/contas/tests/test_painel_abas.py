@@ -10,15 +10,13 @@ from django.utils import timezone
 
 from apps.contas import services
 from apps.contas.models import Convite, PerfilAluno, PerfilProfessor, Usuario
-from apps.contas.validators import _digito
+from conftest import gera_cpf
 
 URL = reverse("contas:painel")
 
 
 def _cpf(indice):
-    base = f"{980000000 + indice:09d}"
-    d1 = _digito(base, 10)
-    return base + str(d1) + str(_digito(base + str(d1), 11))
+    return gera_cpf(980000000 + indice)
 
 
 def _professor(indice, nome, siape=None):

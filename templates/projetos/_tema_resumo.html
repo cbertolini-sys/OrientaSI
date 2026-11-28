@@ -1,0 +1,16 @@
+{% comment %}
+  Resumo de um tema em Meus temas: título, áreas, selo "Inativo", descrição e
+  quem está associado. Usado pela lista principal e pelo histórico, que só
+  diferem nos botões (revisão /simplify, 2026-11-26).
+{% endcomment %}
+<div class="min-w-0">
+  <p class="font-medium">{{ tema.titulo }}</p>
+  <p class="text-sm text-base-content/80">
+    {% for area in tema.areas.all %}{{ area.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}
+  </p>
+  {% if not tema.ativo %}
+    <span class="badge badge-neutral mt-1">Inativo</span>
+  {% endif %}
+  <p class="mt-2 text-sm text-base-content/70">{{ tema.descricao }}</p>
+  {% include "projetos/_tema_associados.html" %}
+</div>

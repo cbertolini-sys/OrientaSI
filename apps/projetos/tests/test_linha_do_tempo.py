@@ -576,3 +576,25 @@ def test_view_mostra_aprovar_quando_tcc_ii_aprovado_direto_e_so_falta_o_termo(cl
     services.assinar_termo_publicacao(tcc_ii, por=tcc_ii.aluno)
     html_depois = client.get(reverse("projetos:linha_do_tempo", args=[tcc_ii.pk])).content.decode()
     assert f"/orientacoes/{tcc_ii.pk}/aprovar/" in html_depois
+
+
+@pytest.mark.django_db
+def test_ajuda_do_titulo_trata_como_orientador_quem_orienta_so_o_tcc_i(client, tcc_i):
+    """TCC I e TCC II com orientadores diferentes (`trocar_orientador`): o "?"
+    do título da Linha do tempo cobre as duas etapas, então o orientador do
+    TCC I também vê o texto de orientador (achado da revisão de código)."""
+    tcc_i.status = Projeto.CONCLUIDO
+    tcc_i.save(update_fields=["status"])
+    outro = _professor(3, "Outro Orientador")
+    Projeto.objects.create(
+        aluno=tcc_i.aluno,
+        orientador=outro.usuario,
+        etapa=Projeto.TCC_II,
+        status=Projeto.EM_ANDAMENTO,
+        anterior=tcc_i,
+        ano=2026,
+        periodo=2,
+    )
+    client.force_login(tcc_i.orientador)
+    html = client.get(reverse("projetos:linha_do_tempo", args=[tcc_i.pk])).content.decode()
+    assert "Aja no passo destacado" in html

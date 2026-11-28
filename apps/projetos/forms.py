@@ -272,7 +272,7 @@ class FormularioConcederLimite(MisturaAcessibilidadeFormulario, forms.Form):
     limite = forms.IntegerField(
         label="Novo limite de vagas",
         min_value=1,
-        widget=forms.NumberInput(attrs={"class": "input w-full"}),
+        widget=forms.NumberInput(),
     )
     justificativa = forms.CharField(
         label="Justificativa",
@@ -336,11 +336,10 @@ class FormularioSubmissao(MisturaAcessibilidadeFormulario, forms.Form):
         # somar um "envie um dos dois" que contradiria a mensagem do campo.
         if "editavel" in self.errors or "link_editavel" in self.errors:
             return dados
-        arquivo, link = dados.get("editavel"), dados.get("link_editavel")
-        if arquivo and link:
-            raise forms.ValidationError("Envie o arquivo editável ou o link, não os dois.")
-        if not arquivo and not link:
-            raise forms.ValidationError("Envie o arquivo editável ou informe um link.")
+        # Regra e mensagens vêm do serviço (fonte única).
+        from apps.projetos.services import valida_editavel_arquivo_ou_link
+
+        valida_editavel_arquivo_ou_link(dados.get("editavel"), dados.get("link_editavel"))
         return dados
 
 
@@ -413,7 +412,7 @@ class FormularioConfirmacaoCorrecao(MisturaAcessibilidadeFormulario, forms.Form)
         decimal_places=1,
         min_value=0,
         max_value=10,
-        widget=forms.NumberInput(attrs={"class": "input w-full", "step": "0.1"}),
+        widget=forms.NumberInput(attrs={"step": "0.1"}),
     )
     parecer = forms.CharField(
         label="Parecer final",

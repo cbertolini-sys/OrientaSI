@@ -16,22 +16,16 @@ from django.urls import reverse
 
 from apps.comum.validators import valida_extensao_editavel
 from apps.contas.models import PerfilAluno, PerfilProfessor, Usuario
-from apps.contas.validators import _digito
 from apps.projetos import services
 from apps.projetos.forms import FormularioSubmissao
 from apps.projetos.models import Projeto, Submissao
+from conftest import gera_cpf
 
 LINK = "https://docs.google.com/document/d/abc123/edit"
 
 
 def _arquivo(nome, conteudo=b"conteudo"):
     return SimpleUploadedFile(nome, conteudo)
-
-
-def _cpf_valido(base_int):
-    base = f"{base_int:09d}"
-    d1 = _digito(base, 10)
-    return base + str(d1) + str(_digito(base + str(d1), 11))
 
 
 @pytest.fixture
@@ -41,14 +35,14 @@ def projeto(db):
         password="x",
         nome_completo="Aluno Editável",
         papel=Usuario.ALUNO,
-        cpf=_cpf_valido(950000101),
+        cpf=gera_cpf(950000101),
     )
     PerfilAluno.objects.create(usuario=aluno, matricula="2026EDT0001")
     professor = Usuario.objects.create_user(
         email="professor.editavel@ufsm.br",
         password="x",
         nome_completo="Professor Editável",
-        cpf=_cpf_valido(950000102),
+        cpf=gera_cpf(950000102),
     )
     PerfilProfessor.objects.create(usuario=professor, siape="9500101")
     return Projeto.objects.create(
@@ -227,3 +221,25 @@ def test_campo_de_link_tem_a_moldura_do_daisyui():
     usuário, 2026-11-26)."""
     html = str(FormularioSubmissao()["link_editavel"])
     assert 'class="input w-full"' in html
+
+
+def test_todo_campo_de_entrada_ganha_a_moldura_menos_checkbox():
+    """Regra geral de `aplica_estilo` (revisão /simplify, 2026-11-26): todo
+    `forms.Input` que não é checkbox/radio/hidden/arquivo recebe
+    `input w-full`, sem lista de tipos mantida à mão (o `URLInput` ficou de
+    fora uma vez justamente por isso)."""
+    from django import forms as dj_forms
+
+    from apps.contas.forms import MisturaAcessibilidadeFormulario
+
+    class Exemplo(MisturaAcessibilidadeFormulario, dj_forms.Form):
+        numero = dj_forms.IntegerField()
+        data = dj_forms.DateTimeField(widget=dj_forms.DateTimeInput(attrs={"type": "date"}))
+        marcado = dj_forms.BooleanField(required=False)
+        oculto = dj_forms.CharField(widget=dj_forms.HiddenInput)
+
+    campos = Exemplo().fields
+    assert campos["numero"].widget.attrs["class"] == "input w-full"
+    assert campos["data"].widget.attrs["class"] == "input w-full"
+    assert "class" not in campos["marcado"].widget.attrs
+    assert "class" not in campos["oculto"].widget.attrs

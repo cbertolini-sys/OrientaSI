@@ -33,7 +33,7 @@
       <h1 class="font-display text-2xl font-bold text-primary">
         Linha do tempo de {{ aluno.nome_completo }}
       </h1>
-      {% ajuda "linha_do_tempo" perfil=perfil_ajuda %}
+      {% ajuda "linha_do_tempo" projeto=projetos_existentes %}
     </div>
 
     {% if not tcc_i and not tcc_ii %}
@@ -44,7 +44,7 @@
       <section aria-labelledby="titulo-tcc-i" class="mt-8">
         <div class="titulo-com-ajuda">
           <h2 id="titulo-tcc-i" class="font-display text-xl font-bold text-primary">TCC I</h2>
-          {% ajuda "linha_tcc_i" perfil=tcc_i.perfil_ajuda %}
+          {% ajuda "linha_tcc_i" projeto=tcc_i %}
         </div>
         <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-base-content/80">
           <span class="badge badge-primary badge-sm">{{ tcc_i.get_status_display }}</span>
@@ -59,7 +59,7 @@
       <section aria-labelledby="titulo-tcc-ii" class="mt-10">
         <div class="titulo-com-ajuda">
           <h2 id="titulo-tcc-ii" class="font-display text-xl font-bold text-primary">TCC II</h2>
-          {% ajuda "linha_tcc_ii" perfil=tcc_ii.perfil_ajuda %}
+          {% ajuda "linha_tcc_ii" projeto=tcc_ii %}
         </div>
         <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-base-content/80">
           <span class="badge badge-primary badge-sm">{{ tcc_ii.get_status_display }}</span>
@@ -90,7 +90,7 @@
       <section aria-labelledby="titulo-tcc-ii" class="mt-10">
         <div class="titulo-com-ajuda">
           <h2 id="titulo-tcc-ii" class="font-display text-xl font-bold text-primary">TCC II</h2>
-          {% ajuda "linha_tcc_ii" perfil=perfil_ajuda %}
+          {% ajuda "linha_tcc_ii" projeto=tcc_i %}
         </div>
         <p class="mt-1 text-sm text-base-content/70">Ainda não criado.</p>
         <ol class="fluxograma mt-4">

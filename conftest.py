@@ -11,6 +11,17 @@ from django.test import Client
 from django.utils import timezone
 
 
+def gera_cpf(base):
+    """CPF sintético válido a partir de um inteiro de até 9 dígitos (mesmo
+    algoritmo de `apps/contas/validators.py`). Cada arquivo de teste usa a
+    sua faixa de `base` para não colidir com os outros."""
+    from apps.contas.validators import _digito
+
+    inicio = f"{base:09d}"
+    d1 = _digito(inicio, 10)
+    return inicio + str(d1) + str(_digito(inicio + str(d1), 11))
+
+
 def carrega_settings(**ambiente):
     """Recarrega config.settings sob um ambiente diferente e devolve uma cópia.
 
@@ -1423,20 +1434,16 @@ ROTAS = [
     # Painel em abas (pedido do usuário, 2026-11-26): cada aba é uma página
     # com conteúdo próprio, então as suítes transversais medem as três, não
     # só a aba padrão (Professores).
-    Rota(
-        "/painel/?aba=alunos",
-        "form",
-        fabrica_usuario=cria_coordenador_para_rotas,
-        h1="Painel da coordenação",
-        persona="aba-alunos",
-    ),
-    Rota(
-        "/painel/?aba=convites",
-        "form",
-        fabrica_usuario=cria_coordenador_para_rotas,
-        h1="Painel da coordenação",
-        persona="aba-convites",
-    ),
+    *[
+        Rota(
+            f"/painel/?aba={aba}",
+            "form",
+            fabrica_usuario=cria_coordenador_para_rotas,
+            h1="Painel da coordenação",
+            persona=f"aba-{aba}",
+        )
+        for aba in ("alunos", "convites")
+    ],
     # `fabrica_usuario` trocada de `cria_professor_para_rotas` para
     # `cria_professor_com_tema_para_rotas` no acréscimo de escopo da T7:
     # a fábrica antiga não cria nenhum `Tema`, e a suíte inteira media a

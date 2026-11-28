@@ -1,4 +1,4 @@
-{% load static estaticos %}<!doctype html>
+{% load static %}<!doctype html>
 <html lang="pt-br" data-theme="orientasi">
 <head>
   <meta charset="utf-8">
@@ -12,19 +12,16 @@
     cabeçalho, então a aba do navegador mostra a arte inteira reduzida
     (fundo transparente), não um quadrado perfeito.
 
-    `?v=2` em toda referência a este arquivo (aqui, no cabeçalho e no
-    rodapé, abaixo): o servidor de arquivos estáticos do Django não manda
-    `Cache-Control`/`Expires` (só `Last-Modified`), então o navegador pode
-    continuar servindo os bytes antigos do PNG da memória sem revalidar —
-    foi o que aconteceu depois do recorte mais justo desta arte (a pessoa
-    via o logo de antes, mesmo com o arquivo certo no servidor). Mudar a
-    URL (via query string) força o navegador a buscar de novo; sem
-    `ManifestStaticFilesStorage` configurado, o número é manual — subir
-    pra `?v=3` na próxima vez que este arquivo mudar.
+    Sem número de versão manual nas URLs de estáticos: em desenvolvimento o
+    WhiteNoise serve tudo com `max-age=0` (`whitenoise.runserver_nostatic`
+    e `WHITENOISE_MAX_AGE`, config/settings.py), e o navegador revalida
+    cada arquivo; em produção o `collectstatic` gera nomes com hash. Antes,
+    o `runserver` servia sem Cache-Control e o navegador mostrava o logo e
+    o CSS antigos depois de uma mudança.
   {% endcomment %}
-  <link rel="icon" type="image/png" href="{% static 'img/orientasi-marca-cabecalho.png' %}?v=2">
-  <link rel="apple-touch-icon" href="{% static 'img/orientasi-marca-cabecalho.png' %}?v=2">
-  <link rel="stylesheet" href="{% estatico_versionado 'css/orientasi.css' %}">
+  <link rel="icon" type="image/png" href="{% static 'img/orientasi-marca-cabecalho.png' %}">
+  <link rel="apple-touch-icon" href="{% static 'img/orientasi-marca-cabecalho.png' %}">
+  <link rel="stylesheet" href="{% static 'css/orientasi.css' %}">
   <script src="{% static 'js/htmx.min.js' %}" defer></script>
   {% comment %}
     O plugin focus registra-se no Alpine e precisa ser avaliado antes do núcleo.
@@ -86,7 +83,7 @@
             legível tanto sobre o branco do cabeçalho quanto sobre o
             cartão branco do rodapé (abaixo).
           {% endcomment %}
-          <img src="{% static 'img/orientasi-marca-cabecalho.png' %}?v=2"
+          <img src="{% static 'img/orientasi-marca-cabecalho.png' %}"
                alt="OrientaSI, Sistema de Gestão de TCC"
                width="982" height="273" class="h-10 w-auto sm:h-11">
         </a>

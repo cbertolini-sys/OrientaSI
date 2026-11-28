@@ -1,0 +1,7 @@
+<form method="post" action="{% url 'projetos:reativar_tema' tema.pk %}">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-outline btn-sm">
+    Reativar
+    <span class="sr-only"> "{{ tema.titulo }}"</span>
+  </button>
+</form>
