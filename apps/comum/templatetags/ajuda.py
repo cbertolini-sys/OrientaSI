@@ -12,12 +12,14 @@ def _perfil(usuario, projeto):
     """Perfil do texto de ajuda. Com `projeto` (Linha do tempo), quem vê é o
     aluno ou o orientador DAQUELE projeto, ou ninguém em particular (cai no
     `padrao`, que é o texto da coordenação): coordenador também é professor,
-    mas não orienta todo projeto. `projeto` também pode ser uma lista (o
-    título da Linha do tempo cobre TCC I e TCC II, que podem ter orientadores
-    diferentes): vale ser aluno ou orientador de qualquer um. Compara só ids,
-    sem carregar `aluno` nem `orientador`. Sem projeto, vale o papel."""
+    mas não orienta todo projeto. `projeto` também pode ser uma coleção
+    qualquer (lista, tupla, queryset; o título da Linha do tempo cobre TCC I
+    e TCC II, que podem ter orientadores diferentes): vale ser aluno ou
+    orientador de qualquer um. Compara só ids, sem carregar `aluno` nem
+    `orientador`. Sem projeto, vale o papel."""
     pk = getattr(usuario, "pk", None)
-    projetos = [p for p in (projeto if isinstance(projeto, list) else [projeto]) if p]
+    um_so = projeto is None or hasattr(projeto, "aluno_id")
+    projetos = [p for p in ([projeto] if um_so else projeto) if p]
     if projetos:
         if any(pk == p.aluno_id for p in projetos):
             return "aluno"

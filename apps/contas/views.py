@@ -150,12 +150,14 @@ def perfil(request):
 
 
 # Abas do painel da coordenação, na ordem da tela: nome no endereço
-# (`?aba=`) -> (rótulo, serviço que lista com busca). Fonte única: validar a
-# aba, montar os links com totais e escolher a lista saem todos daqui.
+# (`?aba=`) -> (rótulo, nome do serviço que lista com busca). Fonte única:
+# validar a aba, montar os links com totais e escolher a lista saem todos
+# daqui. Guarda o NOME, procurado em `services` a cada requisição, não a
+# função capturada na importação (achado da revisão de código).
 ABAS_DO_PAINEL = {
-    "professores": ("Professores", services.professores_para_painel),
-    "alunos": ("Alunos", services.alunos_sem_tcc_ii_concluido),
-    "convites": ("Convites", services.convites_pendentes),
+    "professores": ("Professores", "professores_para_painel"),
+    "alunos": ("Alunos", "alunos_sem_tcc_ii_concluido"),
+    "convites": ("Convites", "convites_pendentes"),
 }
 ITENS_POR_PAGINA_NO_PAINEL = 20
 
@@ -216,7 +218,11 @@ def painel(request):
     if aba not in ABAS_DO_PAINEL:
         aba = "professores"
     busca = request.GET.get("q", "").strip()
-    pagina = Paginator(ABAS_DO_PAINEL[aba][1](busca), ITENS_POR_PAGINA_NO_PAINEL).get_page(
+
+    def lista(nome_da_aba, busca=""):
+        return getattr(services, ABAS_DO_PAINEL[nome_da_aba][1])(busca)
+
+    pagina = Paginator(lista(aba, busca), ITENS_POR_PAGINA_NO_PAINEL).get_page(
         request.GET.get("pagina")
     )
     contexto = {
@@ -225,7 +231,7 @@ def painel(request):
         "busca": busca,
         "pagina": pagina,
         "abas_do_painel": [
-            (nome, rotulo, lista().count()) for nome, (rotulo, lista) in ABAS_DO_PAINEL.items()
+            (nome, rotulo, lista(nome).count()) for nome, (rotulo, _) in ABAS_DO_PAINEL.items()
         ],
     }
     if aba == "professores":

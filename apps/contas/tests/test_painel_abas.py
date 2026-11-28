@@ -255,3 +255,12 @@ def test_formularios_de_acao_levam_o_endereco_atual(logado):
     _professor(1, "Paula Professora")
     html = _html(logado, q="paula")
     assert 'name="voltar" value="/painel/?q=paula"' in html
+
+
+def test_aba_usa_o_servico_vigente_a_cada_requisicao(logado, monkeypatch):
+    """O registro das abas guarda o NOME do serviço, procurado a cada
+    requisição: trocar `services.<função>` (monkeypatch, ou uma troca futura)
+    muda o que a tela lista (achado da revisão de código)."""
+    monkeypatch.setattr(services, "convites_pendentes", lambda busca="": Convite.objects.none())
+    _convite("some@ufsm.br", Usuario.objects.get(email="coord.abas@ufsm.br"))
+    assert "some@ufsm.br" not in _html(logado, aba="convites")

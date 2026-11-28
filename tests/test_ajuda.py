@@ -169,10 +169,13 @@ def test_titulo_da_linha_do_tempo_vale_para_o_orientador_de_qualquer_etapa():
     )
     tcc_i = _Projeto(aluno_id=aluno.pk, orientador_id=orientador_tcc_i.pk)
     tcc_ii = _Projeto(aluno_id=aluno.pk, orientador_id=-1)
-    html = Template('{% load ajuda %}{% ajuda "linha_do_tempo" projeto=projetos %}').render(
-        Context({"user": orientador_tcc_i, "projetos": [tcc_i, tcc_ii]})
-    )
-    assert "Aja no passo destacado" in html
+    # Qualquer coleção serve (lista, tupla, gerador), não só `list`
+    # (achado da revisão de código).
+    for projetos in ([tcc_i, tcc_ii], (tcc_i, tcc_ii), (p for p in (tcc_i, tcc_ii))):
+        html = Template('{% load ajuda %}{% ajuda "linha_do_tempo" projeto=projetos %}').render(
+            Context({"user": orientador_tcc_i, "projetos": projetos})
+        )
+        assert "Aja no passo destacado" in html
 
 
 # --- O "sempre": todo título de card tem ajuda --------------------------------
@@ -265,8 +268,10 @@ def test_balao_abre_esc_fecha_e_devolve_o_foco(page, live_server, autentica_no_n
 # título". O CSS compilado estava certo; o navegador reaproveitava o
 # orientasi.css antigo, porque o `runserver` servia os estáticos sem
 # Cache-Control, por fora do WhiteNoise. A correção é na raiz (revisão
-# /simplify): o WhiteNoise serve os estáticos também em desenvolvimento, com
-# max-age=0, e o navegador revalida TODO arquivo, sem `?v=` em URL nenhuma.
+# /simplify): `whitenoise.runserver_nostatic` faz o WhiteNoise servir os
+# estáticos também em desenvolvimento, e com DEBUG ligado ele já usa
+# max-age=0 por padrão (sem `WHITENOISE_MAX_AGE` nenhum): o navegador
+# revalida TODO arquivo, sem `?v=` em URL nenhuma.
 
 
 def test_desenvolvimento_serve_estaticos_sem_cache_velho():
@@ -275,7 +280,7 @@ def test_desenvolvimento_serve_estaticos_sem_cache_velho():
     dev = carrega_settings(AMBIENTE="dev")
     apps = list(dev.INSTALLED_APPS)
     assert apps.index("whitenoise.runserver_nostatic") < apps.index("django.contrib.staticfiles")
-    assert dev.WHITENOISE_MAX_AGE == 0
+    assert dev.DEBUG  # é o DEBUG que leva o WhiteNoise ao max-age=0
 
 
 def test_base_nao_depende_de_versao_manual_na_url():

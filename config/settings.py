@@ -26,7 +26,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     # Antes de `staticfiles` (que traz o `runserver` que serve estáticos sem
     # Cache-Control): assim o WhiteNoise serve os estáticos também em
-    # desenvolvimento, com `WHITENOISE_MAX_AGE` (0 no bloco de dev, abaixo).
+    # desenvolvimento, e com DEBUG ligado o padrão dele já é max-age=0.
     "whitenoise.runserver_nostatic",
     "django.contrib.staticfiles",
     "apps.comum",
@@ -298,10 +298,6 @@ else:
     # view (`apps.contas.views.entrar_como`) ainda confere `AMBIENTE` além
     # desta opção, e o bloco de produção acima a fixa em False.
     SELETOR_USUARIO_LOCAL = True
-    # Navegador revalida todo estático a cada carga (relato do usuário,
-    # 2026-11-26: CSS e logo antigos ficavam em cache depois de mudar). Só em
-    # dev; produção usa nomes com hash do collectstatic.
-    WHITENOISE_MAX_AGE = 0
     # Só em dev o fallback local existe, e só para quem roda sem o MinIO da
     # stack (o `.env.example` define `S3_ENDPOINT`, então o ambiente padrão do
     # projeto usa o MinIO). `S3_ENDPOINT_PUBLICO` (ver docstring de

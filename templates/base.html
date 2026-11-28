@@ -14,7 +14,7 @@
 
     Sem número de versão manual nas URLs de estáticos: em desenvolvimento o
     WhiteNoise serve tudo com `max-age=0` (`whitenoise.runserver_nostatic`
-    e `WHITENOISE_MAX_AGE`, config/settings.py), e o navegador revalida
+    em config/settings.py, mais o padrão dele com DEBUG), e o navegador revalida
     cada arquivo; em produção o `collectstatic` gera nomes com hash. Antes,
     o `runserver` servia sem Cache-Control e o navegador mostrava o logo e
     o CSS antigos depois de uma mudança.

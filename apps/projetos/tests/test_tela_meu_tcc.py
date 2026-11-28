@@ -3,15 +3,8 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
 from apps.contas.models import PerfilAluno, PerfilProfessor, Usuario
-from apps.contas.validators import _digito
 from apps.projetos.models import Projeto, Submissao
-
-
-def _cpf_valido(base_int):
-    base = f"{base_int:09d}"
-    d1 = _digito(base, 10)
-    d2 = _digito(base + str(d1), 11)
-    return base + str(d1) + str(d2)
+from conftest import gera_cpf
 
 
 def _arquivo(nome):
@@ -25,7 +18,7 @@ def aluno(db):
         password="x",
         nome_completo="Aluno Meu TCC",
         papel=Usuario.ALUNO,
-        cpf=_cpf_valido(950000010),
+        cpf=gera_cpf(950000010),
     )
     PerfilAluno.objects.create(usuario=usuario, matricula="2026MTC0001")
     return usuario
@@ -37,7 +30,7 @@ def professor(db):
         email="professor.meutcc@ufsm.br",
         password="x",
         nome_completo="Professor Meu TCC",
-        cpf=_cpf_valido(950000011),
+        cpf=gera_cpf(950000011),
     )
     PerfilProfessor.objects.create(usuario=usuario, siape="9500011")
     return usuario
@@ -114,7 +107,7 @@ def test_meu_tcc_recusa_papel_aluno_sem_perfil_com_403_nao_500(client):
         password="x",
         nome_completo="Sem Perfil Meu TCC",
         papel=Usuario.ALUNO,
-        cpf=_cpf_valido(950000012),
+        cpf=gera_cpf(950000012),
     )
     client.force_login(usuario_sem_perfil)
     resposta = client.get(reverse("projetos:meu_tcc"))
@@ -130,14 +123,14 @@ def test_meu_tcc_mostra_correcoes_pendentes_e_botao_de_termo(client):
         password="x",
         nome_completo="Aluno Meu TCC II Correções",
         papel=Usuario.ALUNO,
-        cpf=_cpf_valido(950000020),
+        cpf=gera_cpf(950000020),
     )
     PerfilAluno.objects.create(usuario=aluno_usuario, matricula="2026MTC0020")
     professor_usuario = Usuario.objects.create_user(
         email="professor.meutccii.correcoes@ufsm.br",
         password="x",
         nome_completo="Professor Meu TCC II Correções",
-        cpf=_cpf_valido(950000021),
+        cpf=gera_cpf(950000021),
     )
     PerfilProfessor.objects.create(usuario=professor_usuario, siape="9500021")
     projeto_tcc_ii = Projeto.objects.create(
@@ -166,14 +159,14 @@ def test_meu_tcc_assinar_termo_cria_a_linha(client):
         password="x",
         nome_completo="Aluno Meu TCC II Termo",
         papel=Usuario.ALUNO,
-        cpf=_cpf_valido(950000022),
+        cpf=gera_cpf(950000022),
     )
     PerfilAluno.objects.create(usuario=aluno_usuario, matricula="2026MTC0022")
     professor_usuario = Usuario.objects.create_user(
         email="professor.meutccii.termo@ufsm.br",
         password="x",
         nome_completo="Professor Meu TCC II Termo",
-        cpf=_cpf_valido(950000023),
+        cpf=gera_cpf(950000023),
     )
     PerfilProfessor.objects.create(usuario=professor_usuario, siape="9500023")
     projeto_tcc_ii = Projeto.objects.create(
@@ -198,14 +191,14 @@ def test_meu_tcc_permite_reenvio_em_aprovado_com_ressalvas_para_tcc_ii(client):
         password="x",
         nome_completo="Aluno Meu TCC II Reenvio",
         papel=Usuario.ALUNO,
-        cpf=_cpf_valido(950000030),
+        cpf=gera_cpf(950000030),
     )
     PerfilAluno.objects.create(usuario=aluno_usuario, matricula="2026MTC0030")
     professor_usuario = Usuario.objects.create_user(
         email="professor.meutccii.reenvio@ufsm.br",
         password="x",
         nome_completo="Professor Meu TCC II Reenvio",
-        cpf=_cpf_valido(950000031),
+        cpf=gera_cpf(950000031),
     )
     PerfilProfessor.objects.create(usuario=professor_usuario, siape="9500031")
     Projeto.objects.create(
@@ -233,14 +226,14 @@ def test_meu_tcc_recusa_reenvio_tcc_ii_fora_dos_status_permitidos_sem_500(client
         password="x",
         nome_completo="Aluno Meu TCC II Recusa",
         papel=Usuario.ALUNO,
-        cpf=_cpf_valido(950000032),
+        cpf=gera_cpf(950000032),
     )
     PerfilAluno.objects.create(usuario=aluno_usuario, matricula="2026MTC0032")
     professor_usuario = Usuario.objects.create_user(
         email="professor.meutccii.recusa@ufsm.br",
         password="x",
         nome_completo="Professor Meu TCC II Recusa",
-        cpf=_cpf_valido(950000033),
+        cpf=gera_cpf(950000033),
     )
     PerfilProfessor.objects.create(usuario=professor_usuario, siape="9500033")
     Projeto.objects.create(
@@ -274,14 +267,14 @@ def test_meu_tcc_esconde_formulario_quando_tema_do_tcc_ii_nao_confirmado(client)
         password="x",
         nome_completo="Aluno Meu TCC II Tema Pendente",
         papel=Usuario.ALUNO,
-        cpf=_cpf_valido(950000040),
+        cpf=gera_cpf(950000040),
     )
     PerfilAluno.objects.create(usuario=aluno_usuario, matricula="2026MTC0040")
     professor_usuario = Usuario.objects.create_user(
         email="professor.meutccii.temapendente@ufsm.br",
         password="x",
         nome_completo="Professor Meu TCC II Tema Pendente",
-        cpf=_cpf_valido(950000041),
+        cpf=gera_cpf(950000041),
     )
     PerfilProfessor.objects.create(usuario=professor_usuario, siape="9500041")
     Projeto.objects.create(
